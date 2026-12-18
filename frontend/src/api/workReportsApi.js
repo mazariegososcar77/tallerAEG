@@ -46,6 +46,15 @@ export const workReportsApi = {
     return client.post(`/work-reports/${id}/video`, form).then(r => r.data);
   },
   removeVideo: (id) => client.delete(`/work-reports/${id}/video`).then(r => r.data),
+  // Igual que uploadVideo/removeVideo, pero el video de UNA categoria (ademas de sus
+  // fotos) -- ej. grabar la pantalla del multimetro en "Mediciones Electricas de
+  // Ingreso". Opcional: hay como mucho uno por categoria.
+  uploadCategoryVideo: (id, stage, file) => {
+    const form = new FormData();
+    form.append('video', file);
+    return client.post(`/work-reports/${id}/category-video/${stage}`, form).then(r => r.data);
+  },
+  removeCategoryVideo: (id, stage) => client.delete(`/work-reports/${id}/category-video/${stage}`).then(r => r.data),
   // Sube la imagen de una firma (tecnico o cliente que recibe) capturada en pantalla.
   setSignature: async (id, file, role, name) => {
     const rutaObjeto = await subirArchivo(file, { entidad: 'firmas' });
@@ -62,6 +71,9 @@ export const workReportsApi = {
   // Genera (o recupera) el enlace publico de firma remota del cliente, para
   // entregas con mensajero (el cliente no esta en el taller). Devuelve { token }.
   getSigningLink: (id) => client.post(`/work-reports/${id}/signing-link`).then(r => r.data),
+  // Igual, pero para el enlace de SOLO LECTURA que se comparte con el cliente
+  // (fotos, videos, notas y firmas) -- este token nunca sirve para firmar.
+  getShareLink: (id) => client.post(`/work-reports/${id}/share-link`).then(r => r.data),
   // Mapa de Relaciones: cadena de documentos (Cotizacion -> Orden -> Reporte -> Factura).
   getDocumentFlow: (id) => client.get(`/work-reports/${id}/document-flow`).then(r => r.data),
 };
@@ -72,6 +84,9 @@ export const workReportsApi = {
 // que es seguro llamarlas desde una pantalla sin login.
 export const publicWorkReportsApi = {
   get: (token) => client.get(`/public/work-reports/${token}`).then(r => r.data),
+  // Enlace de SOLO LECTURA (pages/public/PublicReportViewPage.jsx): mismos datos,
+  // pero sin ningun endpoint de escritura asociado a este token.
+  getByShareToken: (token) => client.get(`/public/work-reports/share/${token}`).then(r => r.data),
   // Aqui no hay sesion: la subida se autoriza con el mismo token del enlace, por eso
   // pide la URL firmada a su propio endpoint publico y no al general.
   setSignature: async (token, file, name) => {

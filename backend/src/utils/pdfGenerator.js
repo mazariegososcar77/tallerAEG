@@ -62,6 +62,7 @@ const EMPRESA_FALLBACK = {
   company_slogan: 'Desde el año 2000, solidez, innovación y servicio',
   company_address: 'Guatemala, Guatemala',
   company_phone: '(+502) 5502-5055',
+  company_mobile: '',
   company_email: '',
   company_nit: '',
   quote_valid_days: 15,
@@ -128,8 +129,9 @@ function dibujarDatosEmpresa(doc, cfg, x = 160) {
   linea(cfg.company_address);
   linea([
     cfg.company_phone && 'Tel: ' + cfg.company_phone,
-    cfg.company_nit && 'NIT: ' + cfg.company_nit,
+    cfg.company_mobile && 'Cel: ' + cfg.company_mobile,
   ].filter(Boolean).join('   '));
+  linea(cfg.company_nit && 'NIT: ' + cfg.company_nit);
   linea(cfg.company_email);
 }
 
@@ -172,9 +174,20 @@ function filaItem(doc, y, { L, R, CW }, { idx, par, descripcion, cantidad, preci
   return y + alto + 1;
 }
 
-// Texto del taller que va en la esquina derecha del pie de pagina.
-const pieEmpresa = (cfg) =>
-  [cfg.company_name, cfg.company_address].filter(Boolean).join(' — ');
+// Texto de contacto que va en su propio renglon, centrado y a todo lo ancho, en
+// el pie de pagina (el nombre ya aparece en el encabezado y, en orden/reporte,
+// tambien a la izquierda del pie — aqui solo direccion y telefono). Antes iba
+// comprimido en una columna angosta junto a otro texto y la direccion real del
+// taller (mas larga que el dato de relleno con el que se probo originalmente)
+// se cortaba con "...": ahora el pie tiene su propio renglon a todo lo ancho,
+// con espacio de sobra para address+telefono reales.
+const pieEmpresa = (cfg) => {
+  const telefonos = [
+    cfg.company_phone && 'Tel: ' + cfg.company_phone,
+    cfg.company_mobile && 'Cel: ' + cfg.company_mobile,
+  ].filter(Boolean).join('   ');
+  return [cfg.company_address, telefonos].filter(Boolean).join('   |   ');
+};
 
 // Arma el PDF de una COTIZACION: muestra los datos del cliente, la lista
 // de equipos con su mano de obra y repuestos cotizados, y los totales
@@ -204,6 +217,12 @@ export function generarCotizacionPDF(quote, settings, { conDescuento = false } =
   doc.fillColor(NEGRO).fontSize(9).font('Helvetica-Bold').text('Cliente:', L, y);
   doc.font('Helvetica').text(quote.client_name || '-', L + 55, y, { width: CW - 55 });
   y += Math.max(14, altoTexto(doc, quote.client_name || '-', CW - 55) + 2);
+
+  if (quote.project_name) {
+    doc.font('Helvetica-Bold').text('Proyecto:', L, y);
+    doc.font('Helvetica').text(quote.project_name, L + 55, y, { width: CW - 55 });
+    y += Math.max(14, altoTexto(doc, quote.project_name, CW - 55) + 2);
+  }
 
   if (quote.work_type) {
     doc.font('Helvetica-Bold').text('Trabajo:', L, y);
@@ -307,12 +326,12 @@ export function generarCotizacionPDF(quote, settings, { conDescuento = false } =
 
   // ── PIE DE PÁGINA ─────────────────────────────────────────
   const pageH = doc.page.height;
-  doc.rect(0, pageH - 38, W, 38).fill(AZUL);
+  doc.rect(0, pageH - 46, W, 46).fill(AZUL);
   doc.fillColor('#94a3b8').fontSize(7).font('Helvetica')
-     .text('Esta cotizacion tiene validez de ' + cfg.quote_valid_days + ' dias a partir de la fecha de emision.', L, pageH - 28, { width: CW / 2 })
-     .text(pieEmpresa(cfg), R - 230, pageH - 28, { width: 230, height: 9, ellipsis: true, align: 'right' });
+     .text('Esta cotizacion tiene validez de ' + cfg.quote_valid_days + ' dias a partir de la fecha de emision.', L, pageH - 38, { width: CW, height: 9, ellipsis: true })
+     .text(pieEmpresa(cfg), L, pageH - 26, { width: CW, height: 9, ellipsis: true, align: 'center' });
   doc.fillColor(NARANJA).fontSize(8).font('Helvetica-Bold')
-     .text(cfg.company_slogan, L, pageH - 15, { width: CW, height: 10, ellipsis: true, align: 'center' });
+     .text(cfg.company_slogan, L, pageH - 13, { width: CW, height: 10, ellipsis: true, align: 'center' });
 
   return doc;
 }
@@ -486,11 +505,11 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
   sectionHeader('FÍSICO / TORNO', NARANJA);
   const physicalParts = Array.isArray(order.physical_parts) ? order.physical_parts : [];
   threeColList(physicalParts.map((p) => PHYSICAL_PART_LABELS[p] || p));
-  fila(['Cambio cojinetes No.:', order.bearings_count], ['Cojinetes medida 1 (mm):', order.bearings_mm], 115, 125);
-  fila(['Cojinetes medida 2 (mm):', order.bearings_mm_2], ['Retenedores No.:', order.retainers_count], 125, 100);
+  fila(['Cojinete 1 No.:', order.bearings_count], ['Medida 1 (mm):', order.bearings_mm], 90, 100);
+  fila(['Cojinete 2 No.:', order.bearings_count_2], ['Medida 2 (mm):', order.bearings_mm_2], 90, 100);
+  fila(['Retenedores No.:', order.retainers_count], null, 100);
   fila(['Torno:', order.lathe_note], ['Rectificar eje (mm):', order.shaft_rectify_mm], 45, 115);
   fila(['Tapa delantera (mm):', order.front_cover_mm], ['Tapa trasera (mm):', order.rear_cover_mm], 115, 105);
-  fila(['HP:', order.lathe_hp], ['KW:', order.lathe_kw], 30, 30);
   fila(['Camisa sello (mm):', order.seal_liner_mm], ['Perforación ventilador (mm):', order.fan_hole_mm], 105, 145);
   fila(['Otros:', order.physical_other], null, 45);
   const lodo = marcados(TALONARIO_LODO, workTypes);
@@ -532,7 +551,11 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
     field('Voltaje aplicado:', m.applied_voltage ? m.applied_voltage + ' V' : null, L, 105);
     field('Medición de tierra:', yesNo(m.ground), col2, 110);
     y += 13;
-    tres('Conexión', m.connection);
+    // "Conexión" es un solo valor (ej. "Triángulo"), no L1/L2/L3 como el resto -- una orden
+    // vieja puede haberlo guardado como {l1,l2,l3} por error; en ese caso se imprime l1.
+    ensureSpace(13);
+    field('Conexión:', typeof m.connection === 'object' ? (m.connection?.l1 || null) : (m.connection || null), L, 90);
+    y += 13;
     tres('Medición de temperatura', m.temperature);
     ensureSpace(13);
     field('Distancia polea:', m.pulley_distance, L, 90);
@@ -644,12 +667,12 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
 
   // ── PIE DE PÁGINA ─────────────────────────────────────────
   const pageH = doc.page.height;
-  doc.rect(0, pageH - 38, W, 38).fill(AZUL);
+  doc.rect(0, pageH - 46, W, 46).fill(AZUL);
   doc.fillColor('#94a3b8').fontSize(7).font('Helvetica')
-     .text(pie + ' - ' + cfg.company_name, L, pageH - 28, { width: CW / 2 - 10, height: 9, ellipsis: true })
-     .text(pieEmpresa(cfg), R - 230, pageH - 28, { width: 230, height: 9, ellipsis: true, align: 'right' });
+     .text(pie + ' - ' + cfg.company_name, L, pageH - 38, { width: CW, height: 9, ellipsis: true })
+     .text(pieEmpresa(cfg), L, pageH - 26, { width: CW, height: 9, ellipsis: true, align: 'center' });
   doc.fillColor(NARANJA).fontSize(8).font('Helvetica-Bold')
-     .text(cfg.company_slogan, L, pageH - 15, { width: CW, height: 10, ellipsis: true, align: 'center' });
+     .text(cfg.company_slogan, L, pageH - 13, { width: CW, height: 10, ellipsis: true, align: 'center' });
 
   return doc;
 }
@@ -755,12 +778,12 @@ export function generarFacturaPDF(invoice, settings) {
 
   // ── PIE DE PÁGINA ─────────────────────────────────────────
   const pageH2 = doc.page.height;
-  doc.rect(0, pageH2 - 38, W, 38).fill(AZUL);
+  doc.rect(0, pageH2 - 46, W, 46).fill(AZUL);
   doc.fillColor('#94a3b8').fontSize(7).font('Helvetica')
-     .text('Factura interna - ' + cfg.company_name, L, pageH2 - 28, { width: CW / 2 - 10, height: 9, ellipsis: true })
-     .text(pieEmpresa(cfg), R - 230, pageH2 - 28, { width: 230, height: 9, ellipsis: true, align: 'right' });
+     .text('Factura interna - ' + cfg.company_name, L, pageH2 - 38, { width: CW, height: 9, ellipsis: true })
+     .text(pieEmpresa(cfg), L, pageH2 - 26, { width: CW, height: 9, ellipsis: true, align: 'center' });
   doc.fillColor(NARANJA).fontSize(8).font('Helvetica-Bold')
-     .text(cfg.company_slogan, L, pageH2 - 15, { width: CW, height: 10, ellipsis: true, align: 'center' });
+     .text(cfg.company_slogan, L, pageH2 - 13, { width: CW, height: 10, ellipsis: true, align: 'center' });
 
   return doc;
 }
@@ -936,12 +959,12 @@ export function generarReportePDF(report, settings, locales = null) {
 
   // ── PIE DE PÁGINA ─────────────────────────────────────────
   const pageH3 = doc.page.height;
-  doc.rect(0, pageH3 - 38, W, 38).fill(AZUL);
+  doc.rect(0, pageH3 - 46, W, 46).fill(AZUL);
   doc.fillColor('#94a3b8').fontSize(7).font('Helvetica')
-     .text('Reporte de Trabajo - ' + cfg.company_name, L, pageH3 - 28, { width: CW / 2 - 10, height: 9, ellipsis: true })
-     .text(pieEmpresa(cfg), R - 230, pageH3 - 28, { width: 230, height: 9, ellipsis: true, align: 'right' });
+     .text('Reporte de Trabajo - ' + cfg.company_name, L, pageH3 - 38, { width: CW, height: 9, ellipsis: true })
+     .text(pieEmpresa(cfg), L, pageH3 - 26, { width: CW, height: 9, ellipsis: true, align: 'center' });
   doc.fillColor(NARANJA).fontSize(8).font('Helvetica-Bold')
-     .text(cfg.company_slogan, L, pageH3 - 15, { width: CW, height: 10, ellipsis: true, align: 'center' });
+     .text(cfg.company_slogan, L, pageH3 - 13, { width: CW, height: 10, ellipsis: true, align: 'center' });
 
   return doc;
 }

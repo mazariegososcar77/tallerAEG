@@ -120,7 +120,10 @@ export default function Combobox({
 
   const choose = (val) => { onChange?.(val); close(); };
 
-  const handleCreate = () => { close(); onCreateNew?.(); };
+  // El texto que se le pasa es lo que el usuario ya habia escrito en el buscador (si
+  // `searchable`), para que quien cree el registro nuevo pueda prellenarlo con eso en vez
+  // de empezar en blanco. Los que no lo usan (la mayoria) simplemente lo ignoran.
+  const handleCreate = () => { const typed = query; close(); onCreateNew?.(typed); };
 
   const handleKeyDown = (e) => {
     if (disabled) return;
@@ -202,7 +205,10 @@ export default function Combobox({
             width: pos.width,
             maxHeight: pos.maxHeight,
             ...(pos.top != null ? { top: pos.top } : { bottom: pos.bottom }),
-            zIndex: 70,
+            // Mas alto que cualquier modal propio (MachineFormModal usa 200, ProjectFormModal
+            // 210): si no, el panel abre "detras" de los campos de abajo del formulario y sus
+            // opciones no se pueden tocar justo donde se superponen.
+            zIndex: 1000,
             background: 'var(--c-surface)',
             border: '1px solid var(--c-line)',
             borderRadius: 8,

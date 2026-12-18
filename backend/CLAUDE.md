@@ -340,20 +340,74 @@ descartan del payload, igual que `client_name` (no es una columna de `quotes`).
 
 ## Clientes — notas
 
-- Tablas: **clients** (`nit?, dpi?, first_name, last_name, email, address, phone, client_type_id?,
-  loyalty_tier_id?, is_active`), **client_types** (catálogo) y **loyalty_tiers** (fidelización:
-  `name, discount, benefits, color, icon`). `color` es un hex `#RRGGBB` e `icon` es una key de
-  icono (lucide) para el distintivo visual del nivel. Migraciones `008_clients.sql` /
-  `009_clients_seed.sql` / `010_loyalty_tier_appearance.sql`.
+- Tablas: **clients** (`nit?, dpi?, first_name, last_name, email, address, phone, office_phone?,
+  client_type_id?, loyalty_tier_id?, is_active`), **client_types** (catálogo) y **loyalty_tiers**
+  (fidelización: `name, discount, benefits, color, icon`). `color` es un hex `#RRGGBB` e `icon` es
+  una key de icono (lucide) para el distintivo visual del nivel. Migraciones `008_clients.sql` /
+  `009_clients_seed.sql` / `010_loyalty_tier_appearance.sql`. `office_phone`
+  (`057_clients_office_phone.sql`) es un segundo teléfono (ej. el de la oficina, cuando `phone` ya
+  es el celular de la persona de contacto). Ninguno de los dos teléfonos es obligatorio (ver
+  "Alta rápida" más abajo) — mismo formato (`isValidPhone`) para los dos.
+- **Sub-proyectos de un cliente** (`client_projects`, `056_client_projects.sql`): un mismo cliente
+  (un NIT) puede facturar a nombre de varios proyectos/sucursales (ej. una razón social
+  "RETRILLA..." con "Burger King Amatitlán", "Burger King Zona 10", etc.) — el NIT es único
+  (`uq_clients_nit`), así que no se puede dar de alta un cliente nuevo por cada uno; en vez de eso,
+  cada proyecto es una fila `client_projects` (`client_id, name, location?, is_active`) que se
+  puede elegir al registrar una máquina o una orden de trabajo/cotización. Endpoints anidados bajo
+  `/clients/:id/projects` (`clientProjectController`/`clientProjectService`/
+  `clientProjectRepository`): `GET`/`POST` listan/crean, `PUT /clients/:id/projects/:projectId`
+  edita (renombrar o desactivar). Mismo permiso que ya exige poder listar clientes
+  (`requirePermission('clients.view')`) — quien llega a usar el selector de proyecto (en
+  Máquinas/Órdenes de Trabajo/Cotizaciones) ya tiene ese permiso porque esas pantallas ya cargan la
+  lista completa de clientes para su propio `ClientPicker`. `uq_client_projects_name` evita dos
+  proyectos con el mismo nombre bajo un mismo cliente (409 "Este cliente ya tiene un proyecto
+  llamado...", `clientProjectService.assertNombreLibre`).
+  - `machines.project_id`, `work_orders.project_id` y `quotes.project_id` son FK nullable a
+    `client_projects` (`ON DELETE SET NULL` — desactivar/borrar un proyecto nunca borra lo que ya
+    se guardó con esa etiqueta), igual criterio que `machine_id` en
+    `031_client_equipment_history.sql`. No hace falta tocar `machineRepository`/
+    `workOrderRepository`/`quoteRepository`: los tres arman su INSERT/UPDATE con `pickColumns`
+    sobre las columnas reales de la tabla, así que la columna nueva se guarda sola en cuanto existe
+    (el deploy que aplica la migración ya reinicia el servidor, que es cuando `pickColumns` vuelve a
+    leer `information_schema`).
+  - **`work_orders.project` (texto libre, del talonario físico) no se eliminó**: el PDF
+    (`generarOrdenTrabajoPDF`) lo sigue imprimiendo tal cual. Cuando la orden elige un sub-proyecto
+    con el selector, `workOrderService.syncProjectText` sobrescribe ese texto con el nombre del
+    proyecto elegido (para que el PDF no quede desincronizado del selector) — si no se elige
+    ninguno, el texto libre que ya hubiera (ordenes viejas, de antes de este selector) se deja
+    intacto. La Orden de Servicio sigue usando el campo de texto libre de siempre, sin selector.
+  - La Cotización no tenía un campo de texto equivalente: el PDF (`generarCotizacionPDF`) imprime
+    `quote.project_name` (JOIN contra `client_projects` en `quoteRepository`) justo debajo de
+    "Cliente" cuando la cotización tiene un `project_id`.
+  - Elegir una máquina ya existente en el `MachinePicker` (Orden de Trabajo o Cotización) autocompleta
+    también el proyecto (`m.project_id`) si la orden/cotización todavía no tenía uno elegido.
 - Endpoints: `/clients` (CRUD), `/client-types` y `/loyalty-tiers` (CRUD). Borrado de tipo/nivel
   bloqueado (409) si hay clientes que lo usan.
-- **Regla NIT/DPI:** al menos uno debe venir (solo uno puede quedar vacío); se valida en el schema
-  zod de `clientRoutes` y de nuevo en `clientService`. NIT y DPI son únicos cuando no están vacíos.
+- **NIT, DPI y teléfono quedan a criterio de quien registra: nunca son obligatorios, en ningún alta.**
+  Lo único que el schema zod de `clientRoutes` sí exige siempre es el nombre. `clientService.create`
+  (alta normal, desde Clientes) y `clientService.quickCreate` (alta rápida desde el selector de
+  Órdenes/Cotizaciones) ya no tienen ninguna regla de obligatoriedad adicional — la única diferencia
+  entre los dos sigue siendo `is_validated` (1 en la normal, 0 en la rápida, para que un
+  administrador/operador revise después un cliente "temporal" dado de alta por un Técnico en campo).
+  Mientras el NIT no esté, ese cliente no se puede facturar/certificar ante la SAT
+  (`billing.certify` ya revisa el NIT por su cuenta). En el frontend, `ClientFormModal` ya no marca
+  NIT/Teléfono como obligatorios en ningún modo (`quick` solo sigue decidiendo el aviso "pendiente de
+  validación" y si se llama a `create` o `quickCreate`). NIT y DPI siguen siendo únicos cuando no
+  están vacíos.
 - `clientService.toPublic` resuelve `full_name`, `client_type_name`, `loyalty_tier_name`,
   `loyalty_tier_color`, `loyalty_tier_icon`, `loyalty_discount` y `loyalty_benefits`.
 - **Permisos:** `clients.*`, `client-types.*`, `loyalty.*` (ids 23–34 en el seed). Para topear datos
   ya sembrados sin reinicializar: `node scripts/backfill_clients.mjs` (idempotente) y
   `node scripts/backfill_loyalty_appearance.mjs` (agrega `color`/`icon` a niveles existentes).
+- **Rol Técnico y clientes:** solo `clients.view` (entra a `/clientes`, ve la lista completa —
+  concedido en `051_tecnico_crear_ot_post.sql` para el `ClientPicker`), `clients.quick-create` (alta
+  rápida sin validar desde el `ClientPicker` de Órdenes/Cotizaciones) y `clients.history.view`. **A
+  propósito no tiene** `clients.create`/`clients.update`/`clients.delete`/`clients.validate` — un
+  Técnico no debe poder dar de alta o editar un cliente "completo", solo dejar uno provisional
+  (`is_validated=0`) para que un administrador/operador lo revise después. `clients.create` y
+  `clients.update` llegaron a estar asignados por error (quedaron marcados a mano en Modo avanzado
+  del editor de Roles, ninguna migración se los dio) y se revirtió en
+  `055_tecnico_quitar_create_update_clientes.sql`.
 
 ## Órdenes de trabajo, cotizaciones, máquinas y mantenimiento — notas
 
@@ -368,12 +422,97 @@ descartan del payload, igual que `client_name` (no es una columna de `quotes`).
   que los días de vigencia impresos en el pie de la cotización. Si a un generador no se le pasa
   `settings`, cae a `EMPRESA_FALLBACK` — los mismos textos de antes. Los **colores** de los PDF siguen
   fijos en `pdfGenerator.js` (no siguen los colores de marca de la configuración).
-- **RBAC más laxo:** a diferencia de Inventario/Clientes, estas rutas no tienen permisos granulares —
-  todas están detrás de `requirePermission('dashboard.view')` (ver `*Routes.js` de estos recursos).
-  Si agregas permisos finos (`work-orders.create`, etc.), tendrás que sembrarlos vía un nuevo script
-  en `migraciones/` y actualizar las rutas.
+- **RBAC más laxo, con dos excepciones granulares** — a diferencia de Inventario/Clientes, crear/editar/
+  borrar Órdenes de Trabajo y Cotizaciones sigue detrás del permiso genérico `requirePermission('dashboard.view')`
+  (ver `workOrderRoutes.js`/`quoteRoutes.js`), igual que Máquinas y Mantenimiento. Pero **ver** (lista,
+  detalle, PDF, mapa de relaciones) y, en Órdenes de Trabajo, **cambiar solo el estado**, sí tienen
+  permiso propio desde `050_tecnico_role.sql`: `work-orders.view`, `work-orders.update-status` y
+  `quotes.view` — así se puede dar acceso de solo-ver-y-trabajar a Órdenes de Trabajo/Cotizaciones **sin**
+  dar también Máquinas/Mantenimiento (que siguen solo con `dashboard.view`), igual que ya se hizo para
+  Órdenes de Servicio/rol Subcontrato (`service-orders.*`). Administrador/Operador tienen estos permisos
+  nuevos además de `dashboard.view` (se los dio la misma migración, para no perder nada). Además:
+  `quotes.reset-status` (ver abajo).
+- **Rol Técnico** (`050_tecnico_role.sql`, rol id 4): acceso de taller — `work-orders.view` +
+  `work-orders.update-status` (ve OT y les cambia el estado, pero no puede crear/editar/borrar la
+  ficha completa ni acceder a `/ordenes/:id/editar`), `quotes.view` (cotizaciones de solo lectura, sin
+  crear/editar/duplicar/borrar/enviar por correo), `work-reports.view/create/update` +
+  `work-report-items.manage` (reportes de trabajo completos: fotos, notas, firma, finalizar) y
+  `clients.history.view` (ver abajo). El frontend oculta los botones que el backend igual rechazaría:
+  `WorkOrdersPage`/`QuotesPage` revisan `hasPermission('dashboard.view')` para mostrar u ocultar
+  Editar/Eliminar/Crear/Duplicar, y `WorkOrdersPage` muestra un `Combobox` de estado en vez del badge fijo
+  cuando el usuario tiene `work-orders.update-status` pero no `dashboard.view` (ver `handleQuickStatusChange`).
+  `QuoteStatusTimeline` hace lo mismo con sus cuadritos (`canChangeStatus`).
+- **`clients.history.view`** (`050_tecnico_role.sql`): deja ver `GET /clients/:id/history` (el "expediente"
+  de un cliente puntual) **sin** dar `clients.view` (la lista completa de clientes, con NIT/DPI/teléfono).
+  La ruta acepta cualquiera de los dos permisos (`requirePermission(['clients.view','clients.history.view'])`
+  — `requirePermission` ahora acepta un arreglo con semántica OR, igual que `hasPermission` del frontend).
+  Quien no tenga además `billing.view` recibe `invoices: null`/`totalBilled: null` (`clientService.getHistory`
+  con `{ includeBilling }`, decidido en el controller) y `ClientHistoryPage` oculta esas dos secciones.
+  `ClientHistoryPage` sigue teniendo el botón "Ver historial del cliente" (icono `History`) en la tarjeta
+  de cada orden en `WorkOrdersPage` como punto de entrada alternativo a la lista de Clientes.
+- **El Técnico también puede crear Órdenes de Trabajo — del flujo Post siempre, y del flujo Pre
+  solo desde una cotización ya aprobada** — `051_tecnico_crear_ot_post.sql` +
+  `052_tecnico_crear_ot_pre_aprobada.sql`. `work-orders.create` se agrega con OR a `dashboard.view` en
+  `POST /work-orders` (`requirePermission(['dashboard.view','work-orders.create'])`); la regla de negocio
+  la aplica `workOrderService.create(data, { limited })` — el controller calcula
+  `limited = !req.user.permissions.includes('dashboard.view')`, mismo patrón escape-hatch que
+  `canReset`/`canForceEdit`. Si `limited`, acepta `flow_type==='post'` sin condiciones, o cualquier otro
+  flujo (Pre) **solo si** `data.quote_id` apunta a una cotización con `status==='aprobada'` — en cuanto el
+  administrativo la aprueba, la orden "se libera" para que cualquier Técnico la inicie, sin esperar a que
+  alguien administrativo la cree primero. En el frontend, `/post/ordenes/nueva` y `/ordenes/nueva` aceptan
+  `permission={['dashboard.view','work-orders.create']}`; el botón "Crear Orden" de `QuotesPage` (en una
+  cotización `aprobada`) se muestra también con `hasPermission('work-orders.create')`, no solo `canEdit`
+  (`dashboard.view`); el botón "Nueva Orden" de `WorkOrdersPage` solo se muestra así para el flujo Post
+  (`isPost && hasPermission('work-orders.create')`) — el Pre sigue exigiendo entrar desde una cotización
+  aprobada, no crear en blanco. `051` también tuvo que destrabar varios catálogos de solo-lectura que el
+  formulario de "Nueva Orden" carga sin preguntar (y que antes respondían 403 para un rol sin
+  `dashboard.view`, dejando la pantalla rota): `clients.view` (el `ClientPicker`, que de paso deja al
+  Técnico entrar también a `/clientes`), `client-types.view`, `loyalty.view`, `equipment-types.view`, y un
+  permiso nuevo `machines.view` (separado de `dashboard.view` igual que `work-orders.view`/`quotes.view`,
+  para que el `MachinePicker` funcione sin dar también Máquinas y Mantenimiento completos). Queda un hueco
+  menor aceptado a propósito: el selector de "mano de obra" del precio Post (`articlesApi.listByType`,
+  exige `articles.view`) no se destrabó — si falla, ese selector queda vacío pero no bloquea guardar la
+  orden (el campo es opcional).
+- **El Técnico también puede registrar una máquina nueva** (`054_tecnico_crear_maquina.sql`): hasta
+  entonces solo tenía `machines.view` (elegir una existente en el `MachinePicker`), así que el botón
+  "+ Nueva máquina" se veía pero `POST /machines` respondía 403 — un Técnico en campo no podía dar de
+  alta el equipo de un cliente nuevo por su cuenta. `machines.create` se agrega con OR a
+  `dashboard.view` en `POST /machines` (`requirePermission(['dashboard.view','machines.create'])`), sin
+  regla de negocio adicional (a diferencia de `work-orders.create`): editar/borrar una máquina y el
+  resto de Mantenimiento siguen siendo solo `dashboard.view`. De paso se corrigió un bug en
+  `MachineFormModal.jsx`: leía `e.response?.data?.message` (el backend manda `{ error, details? }`, no
+  `message` — ver "Mensajes de error" abajo) y además el interceptor de `api/client.js` ya normaliza el
+  error a `e.message`, así que un 403 por falta de permiso siempre caía al texto genérico "Error al
+  guardar la maquina" en vez de mostrar la razón real.
 - `quoteService.calcTotals`/`quoteService.normalize` calculan `subtotal`/`total` a partir de
   `items[].quantity * items[].unit_price - discount` al crear/actualizar.
+- **Flujo de estados de una cotización, por clic (no por selector)** — `049_quotes_workflow.sql`. El
+  estado se cambia desde los "cuadritos" de la tarjeta en `QuotesPage` (componente
+  `QuoteStatusTimeline.jsx`), no desde un selector libre dentro de la cotización (ese selector se quitó
+  de `QuoteFormPage.jsx`). Un solo sentido, lo valida `quoteService.assertValidTransition` (función pura,
+  separada de la base de datos a propósito para poder probarla sola):
+  - `borrador → enviada → aprobada` o `enviada → rechazada`. Cualquier otro salto (incluido saltarse
+    "enviada") responde 400.
+  - `vencida` **nunca** se acepta a mano (400) — la asigna sola `quoteService.expireOverdue()`
+    (`quoteRepository.markExpired`), llamada en **cada vuelta** del reloj de `notificationScheduler`
+    (~10 min, no solo en la revisión diaria: es un ajuste de datos, no un aviso que haya que
+    deduplicar) sobre toda cotización `borrador`/`enviada` cuyo `valid_until` ya pasó. Una
+    `aprobada`/`rechazada` conserva su desenlace aunque la fecha ya haya pasado.
+  - Volver a `borrador` desde cualquier otro estado (el "deshacer todo") es la única excepción de
+    sentido único, y exige el permiso `quotes.reset-status` (id 76, solo Administrador por defecto,
+    mismo criterio que `work-reports.force-edit`) — el controller arma `canReset` desde
+    `req.user.permissions` y se lo pasa al service, igual que `canForceEdit` en `workReportController`.
+  - **Duplicar** (`POST /quotes/:id/duplicate`, botón visible en cualquier cotización, sin importar su
+    estado): crea una cotización nueva, idéntica (cliente, equipos, líneas con precios, descuento,
+    observaciones), en `borrador`, con el siguiente número y la vigencia por defecto. `quotes.duplicated_from_id`
+    enlaza las dos; `documentFlowService.getForQuote` lo expone como `duplicated_from`/`duplicates` y el
+    Mapa de Relaciones (`DocumentFlowModal.jsx`) las pinta como tarjetas "hermanas" junto a la cadena
+    Cotización → Orden → Reporte → Factura.
+  - **Alerta del Dashboard** (`GET /quotes/alerts/expiring-soon`, `QuoteExpiringAlerts.jsx`): reusa
+    `notificationRepository.expiringQuotes` (la misma consulta del correo automático de "cotizaciones
+    por vencer") y el mismo ajuste `notif_quote_expiring_days` — un solo lugar configura cuántos días
+    de anticipación, tanto para el correo como para esta alerta. Solo muestra `enviada` (no `borrador`);
+    en cuanto el sistema la marca `vencida`, sale sola de esta lista.
 - **Órdenes de trabajo sin precios (a propósito):** por decisión de negocio, el módulo de Órdenes de
   Trabajo (formulario, lista, `WorkOrderViewModal` y `generarOrdenTrabajoPDF`) **no muestra precios** —
   las órdenes las trabajan técnicos, y el precio es cosa de administración (Cotizaciones/Facturación).
@@ -461,6 +600,17 @@ descartan del payload, igual que `client_name` (no es una columna de `quotes`).
   (`canvas.toBlob`) y se suben igual que una foto de etapa: `POST /work-reports/:id/signature`
   (multipart, campo `photo`, reutiliza `uploadReportPhoto`; body `role` `tech`/`client` + `name`).
   Respeta el mismo bloqueo de "finalizado" que fotos/notas.
+- **Video final + video por categoría** (`037_work_report_photo_categories.sql` /
+  `058_work_report_category_videos.sql`): el video final de prueba es una sola ranura por reporte
+  (columnas `final_video_*` en `work_reports`, `POST/DELETE /work-reports/:id/video`); además,
+  cualquier categoría puede llevar su propio video corto (una fila por categoría en
+  `work_report_category_videos`, `UNIQUE (work_report_id, stage)`, `POST/DELETE
+  /work-reports/:id/category-video/:stage`) — hoy solo lo usa "Mediciones Eléctricas de Ingreso"
+  desde el frontend, pero el backend acepta cualquiera de las 8 categorías
+  (`workReportService.setCategoryVideo` valida contra `PHOTO_CATEGORIES`). Es opcional: no entra en
+  `getMissingRequirements`. Mismo procesamiento que el video final (`processAndStoreVideo`, factorizado
+  de `setVideo`: ffprobe + ffmpeg, 30 segundos máximo, el crudo nunca se conserva) y mismo criterio de
+  "finalizado" bloqueado salvo `work-reports.force-edit`.
 - **PDF del reporte:** `GET /work-reports/:id/pdf` → `generarReportePDF` en `pdfGenerator.js`. Dibuja
   las fotos de cada etapa embebiendo el archivo real desde `UPLOADS_DIR` (no la URL) — si el archivo no
   existe en disco, cae a un rectángulo gris en vez de romper el PDF. Las firmas se embeben igual, con el

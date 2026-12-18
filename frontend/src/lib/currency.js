@@ -1,12 +1,15 @@
 // Formato de moneda del sistema: "Q." fijo, siempre dos decimales, punto como
 // separador (nunca coma). La parte entera nunca queda con un solo digito.
-// Ej: 500 -> "Q.500.00" · 500.01 -> "Q.500.01" · 0.5 -> "Q.00.50"
+// Ej: 500 -> "Q.500.00" · 500.01 -> "Q.500.01" · 0.5 -> "Q.00.50" · -2000 -> "-Q.2000.00"
+// Los negativos llevan el signo adelante. Antes se usaba Math.abs y el signo se
+// perdia: una cotizacion con total -2000 se veia como "Q.2000.00" y nadie lo notaba.
 export function formatCurrency(value) {
-  const num = Math.abs(Number(value) || 0);
-  const cents = Math.round(num * 100);
+  const raw = Number(value) || 0;
+  const cents = Math.round(Math.abs(raw) * 100);
+  const sign = raw < 0 && cents > 0 ? '-' : '';
   const intPart = Math.floor(cents / 100);
   const decPart = cents % 100;
-  return `Q.${String(intPart).padStart(2, '0')}.${String(decPart).padStart(2, '0')}`;
+  return `${sign}Q.${String(intPart).padStart(2, '0')}.${String(decPart).padStart(2, '0')}`;
 }
 
 // Convierte lo que el usuario escribio (numeros y a lo sumo un punto decimal)

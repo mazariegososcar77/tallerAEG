@@ -35,10 +35,34 @@ Requiere el backend corriendo en `:4000` (ver `../backend`). Login por defecto:
   interceptor adjunta el token y, ante un `401`, cierra sesión y redirige a `/login`.
 - **Permisos en UI:** usa `hasPermission('users.create')` (de `useAuth`) para mostrar/ocultar
   botones y entradas de menú. Las rutas se protegen con `<ProtectedRoute permission="users.view">`.
+  Tanto `hasPermission` como `requirePermission` del backend (`rbac.middleware.js`) también aceptan
+  un **arreglo** de códigos con semántica OR (`hasPermission(['clients.view','clients.history.view'])`),
+  para rutas/botones que dos permisos distintos dejan usar por razones distintas.
+- **Asignar permisos a un rol** (`pages/roles/RoleFormModal.jsx`): el catálogo de ~78 permisos
+  granulares de la base es demasiado detalle para armar un rol a mano (el `module` de cada
+  permiso mezcla varias pantallas reales bajo un mismo grupo, ej. "Configuracion"). El modal
+  tiene dos modos: **Modo simple** (por defecto) muestra una casilla por **pantalla real**
+  (catálogo en `src/lib/roleScreens.js`, agrupado como el menú lateral) que marca/desmarca de
+  una vez el paquete "normal" de esa pantalla (ver/crear/editar/eliminar) — nunca incluye un
+  permiso sensible reservado a Administrador (certificar/anular factura, reabrir un reporte
+  finalizado, reiniciar una cotización, borrar un documento adjunto), eso solo se toca en
+  **Modo avanzado** (la vista granular de siempre, agrupada por `module`, sin cambios). Al abrir
+  un rol para editar, `fitsSimpleMode()` decide el modo inicial: si sus permisos no se pueden
+  representar fielmente como paquetes completos por pantalla (tiene algo sensible, o el paquete
+  de una pantalla está solo a medias — como el rol Técnico, armado a mano con permisos sueltos),
+  se abre en Avanzado para no arriesgar perder esa combinación fina con un clic. Cambiar de modo
+  nunca toca `selected` por sí solo, así que ir y venir entre los dos es siempre seguro.
 - **Notificaciones:** usa `notify.success/error/info` de `src/lib/toast.js` (ya tematizados), no
   `react-hot-toast` directo. **Nunca uses `alert()`, `confirm()` ni `prompt()` del navegador**: los
   avisos van por `notify` y las confirmaciones por `components/ui/ConfirmDialog` (patrón: un estado
   `toDelete` con el registro pendiente + `<ConfirmDialog open={toDelete != null} …>`).
+- **Dropdowns flotantes (`Combobox`, `AutocompleteInput`, `DatePicker`):** su panel se renderiza en un
+  portal a `document.body` con `position: fixed` y `zIndex: 1000` — más alto que **cualquier** modal
+  propio, aunque ese modal tenga un `zIndex` alto (`MachineFormModal` usa 200, `ProjectFormModal`
+  210). Si se baja ese número, un selector abierto dentro de un modal así queda "detrás" de los
+  campos de más abajo del mismo formulario: se ve la lista, pero no se puede tocar ninguna opción
+  que caiga sobre esos campos (el click lo intercepta el campo, no la opción). Detectado al abrir el
+  selector de Proyecto justo debajo del de Cliente en `MachineFormModal`.
 - **PDF:** todos los PDF los genera el backend en endpoints protegidos, así que se piden con el token
   y se manejan como blob — nunca con un `<a href>` directo. Usa `downloadPdf(url, fileName)` de
   `src/lib/pdf.js` para descargar y `components/ui/PdfViewerModal` para **visualizar dentro de la
@@ -107,7 +131,21 @@ Requiere el backend corriendo en `:4000` (ver `../backend`). Login por defecto:
   `ArticleFormPage` (**página completa** en `/inventario/nuevo` y `/inventario/:id/editar`, no modal),
   `BulkUploadModal` (Excel). Imagen vía `components/inventory/ImagePicker` (URL o subida).
 - **Clientes** (`pages/clients/`): `ClientsPage` (lista + filtros), `ClientFormModal` (alta/edición con
-  NIT/DPI, contacto, tipo y fidelización) y `ClientViewModal` (detalle de solo lectura).
+  NIT/DPI, teléfono + teléfono de oficina —este nunca obligatorio—, contacto, tipo y fidelización) y
+  `ClientViewModal` (detalle de solo lectura). `components/clients/ClientContactsInput` (correo(s) +
+  nombre de quien lo usa) solo agrega un contacto a la lista cuando se presiona "Agregar" o Enter —
+  si el usuario escribe el correo/nombre en la fila de abajo y pasa derecho a "Guardar cambios" sin
+  tocar "Agregar" (fácil de hacer en celular), ese contacto se agrega solo en cuanto el foco sale de
+  **toda** la fila (no de un campo al otro dentro de ella): `onBlur` con un `setTimeout(0)` que
+  revisa `document.activeElement`, no `e.relatedTarget` — en varios navegadores de celular ese dato
+  llega vacío al tocar con el dedo.
+  **`components/clients/ProjectPicker`** (+ `ProjectFormModal`, alta rápida): selector del
+  sub-proyecto de un cliente (ver "Sub-proyectos de un cliente" en `backend/CLAUDE.md`) — mismo
+  patrón que `MachinePicker`/`ClientPicker`. Se usa en `MachineFormModal`, la pestaña general de
+  `WorkOrderFormPage` (reemplaza el campo de texto libre "Proyecto" del talonario vía la prop
+  `projectPicker` de `GeneralTab` en `TalonarioSections.jsx` — la Orden de Servicio sigue con el
+  texto libre) y `QuoteFormPage`. Elegir una máquina ya existente en el `MachinePicker` autocompleta
+  el proyecto si la orden/cotización todavía no tenía uno.
 - **Órdenes de trabajo** (`pages/workOrders/`, ruta `/ordenes`): `WorkOrdersPage`, `WorkOrderFormPage`
   (página completa, `/ordenes/nueva` y `/ordenes/:id/editar`) y `WorkOrderViewModal`. **A propósito no
   muestra precios en ningún lado** (form, lista, modal, PDF) — la orden la trabajan técnicos; el precio
@@ -124,7 +162,21 @@ Requiere el backend corriendo en `:4000` (ver `../backend`). Login por defecto:
   documenta las 4 etapas fijas (antes/desarmado/piezas_nuevas/armado_final) con
   `components/reports/PhotoStageGallery` (galería controlada, sube una foto por llamada a
   `workReportsApi.addPhoto`; en celular muestra "Tomar foto" —abre la cámara— y "Galería" por
-  separado, en escritorio un solo botón de archivos) + una nota de texto por etapa. No se crea "en blanco": el botón cámara de
+  separado, en escritorio un solo botón de archivos; cada miniatura abre
+  `components/ui/ImageViewerModal` al hacer clic —foto grande, clic de nuevo para verla a tamaño
+  natural con scroll/pinch-zoom nativo del celular, flechas si hay más de una— componente genérico,
+  reusado también en `ArticleViewModal` para la foto del artículo) + una nota de texto por etapa, más
+  `components/reports/VideoField` (una sola ranura, máx. 30s, igual criterio que la firma): en
+  celular también separa "Grabar video" (con `capture`) de "Elegir de galería" (sin `capture`) —
+  un solo `<input>` con `capture` siempre puesto hace que el celular abra la cámara directo y
+  nunca deje elegir un video ya grabado. **Video por categoría (opcional):** además del video
+  final de prueba, la categoría "Mediciones Eléctricas de Ingreso" (`report.photo_schema_version`
+  2, las 8 categorías del manual de Abdías) tiene su propio `VideoField` — el multímetro a veces
+  se mueve y una foto sola no siempre deja ver el valor con claridad. Se marca con `video: true`
+  en la entrada correspondiente del arreglo `PHOTO_CATEGORIES` de `WorkReportFormPage.jsx`; para
+  habilitarlo en otra categoría basta con agregarle esa misma marca (el backend ya acepta
+  cualquiera de las 8, ver `workReportService.setCategoryVideo`). No es obligatorio para
+  finalizar el reporte. No se crea "en blanco": el botón cámara de
   `WorkOrdersPage` llama `workReportsApi.createForOrder(orderId)` (idempotente) y navega ahí. **Para
   finalizar son obligatorios**: foto + nota en las 4 etapas, y ambas firmas — el botón "Finalizar
   Reporte" se deshabilita y se muestra un checklist de lo que falta (`report.missing_requirements`,
@@ -136,7 +188,13 @@ Requiere el backend corriendo en `:4000` (ver `../backend`). Login por defecto:
   `canvas.toBlob` y sube igual que una foto de etapa. Un reporte `finalizado` queda de solo lectura
   para todos salvo quien tenga `work-reports.force-edit` (ver `backend/CLAUDE.md`); en ese caso se
   muestra un aviso y el botón "Guardar Notas" sigue activo, pero "Finalizar Reporte" no vuelve a
-  aparecer. `WorkReportsPage` (la lista) tiene los mismos botones visualizar/descargar PDF que
+  aparecer. **Autoguardado de notas:** además del botón "Guardar Notas", las notas (generales y de
+  cada etapa) se guardan solas 1.5s después de que el usuario deja de escribir. Es a propósito: en
+  celular, tomar una foto abre la cámara nativa y Android a veces mata la pestaña en segundo plano
+  por memoria — al volver, la página se recarga desde cero y sin esto cualquier nota escrita pero no
+  guardada se perdía (las fotos no, esas ya habían quedado subidas al tomarlas). También se agregó
+  `overscroll-behavior-y: contain` en `index.css` para que el gesto de "deslizar hacia abajo" en
+  celular no dispare el refresco nativo de la página. `WorkReportsPage` (la lista) tiene los mismos botones visualizar/descargar PDF que
   Cotizaciones/Órdenes/Facturación, apuntando a `GET /work-reports/:id/pdf`.
 - **Facturación** (`pages/billing/`, ruta `/facturacion`): `InvoicesPage` (filtro por cliente/rango de
   fechas/"solo pendientes", todo client-side sobre `invoicesApi.list()`) + `CertifyInvoiceModal`

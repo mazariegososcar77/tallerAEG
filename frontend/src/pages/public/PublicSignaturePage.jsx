@@ -15,6 +15,7 @@ import { publicWorkReportsApi } from '../../api/workReportsApi.js';
 import { publicServiceOrdersApi } from '../../api/serviceOrdersApi.js';
 import { notify } from '../../lib/toast.js';
 import SignaturePad from '../../components/reports/SignaturePad.jsx';
+import WorkReportSummary from '../../components/reports/PublicReportSummary.jsx';
 import { CheckCircle2 } from 'lucide-react';
 
 const C = { bg:'#f3f6f4', card:'#ffffff', border:'#e2e8e4', text:'#1e293b', muted:'#64748b', orange:'#CA8A04', green:'#164B2C' };
@@ -74,6 +75,11 @@ export default function PublicSignaturePage() {
               </div>
             )}
             <p style={{ fontWeight:600, color:C.text, fontSize:13, marginTop:8 }}>{doc.client_signature_name}</p>
+            {kind === 'work_report' && (
+              <div style={{ textAlign:'left', marginTop:20, paddingTop:16, borderTop:'1px solid '+C.border }}>
+                <WorkReportSummary doc={doc} colors={C} />
+              </div>
+            )}
           </div>
         ) : (
           <div>
@@ -86,6 +92,7 @@ export default function PublicSignaturePage() {
               <p style={{ margin:'2px 0' }}><strong>Equipo:</strong> {doc.equipment_name || '—'}</p>
               <p style={{ margin:'2px 0' }}><strong>Cliente:</strong> {doc.client_name || '—'}</p>
             </div>
+            {kind === 'work_report' && <WorkReportSummary doc={doc} colors={C} />}
             <SignaturePad label={kind === 'service_order' ? 'F) Cliente' : 'Recibido por'} onSave={handleSave} />
           </div>
         )}

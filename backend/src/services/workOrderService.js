@@ -5,6 +5,8 @@
 // Cotizacion y antes del Reporte de Trabajo.
 import * as workOrderRepository from '../repositories/workOrderRepository.js';
 import * as invoiceRepository from '../repositories/invoiceRepository.js';
+import * as quoteRepository from '../repositories/quoteRepository.js';
+import * as clientProjectRepository from '../repositories/clientProjectRepository.js';
 import * as notificationService from './notificationService.js';
 import * as numberingService from './numberingService.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -41,13 +43,40 @@ function normalizePaperForm(data) {
   if (data.pump_seal_type === '') data.pump_seal_type = null;
 }
 
+// El talonario fisico (y su PDF, generarOrdenTrabajoPDF) imprime "Proyecto" como texto
+// libre de la columna `project` -- eso es anterior a los sub-proyectos de un cliente
+// (client_projects, 056_client_projects.sql). Cuando la orden ya elige uno con el
+// selector (project_id), este texto se reemplaza por el nombre de ese sub-proyecto para
+// que el PDF lo siga imprimiendo igual, sin tener que tocar el generador. Si no se eligio
+// ninguno (project_id vacio), el texto libre que haya escrito el usuario se deja intacto
+// -- asi una orden vieja, de antes de que existiera el selector, no pierde su dato.
+async function syncProjectText(data) {
+  if (data.project_id) {
+    const project = await clientProjectRepository.findById(data.project_id);
+    data.project = project ? project.name : data.project;
+  }
+}
+
 // Crea una orden de trabajo nueva: le asigna el siguiente numero correlativo y
 // convierte los campos opcionales que llegan vacios (total, datos electricos del
 // equipo, cotizacion de origen, fechas de recibido/entrega) en "sin dato", porque
 // la base de datos rechaza fechas vacias con un error confuso si se le manda texto
 // vacio en vez de "sin dato". Si no llega flow_type, MySQL lo deja en 'pre' solo
 // (es el default de la columna, ver 025_work_orders_flow_pricing.sql).
-export async function create({ items, number: requestedNumber, ...data }) {
+export async function create({ items, number: requestedNumber, ...data }, { limited = false } = {}) {
+  // Un rol acotado como Tecnico (permiso "work-orders.create", sin "dashboard.view") puede
+  // crear: (a) cualquier orden del flujo Post (el equipo se desarma sin cotizacion previa, la
+  // abre quien recibe el equipo), o (b) una orden del flujo Pre, pero SOLO si viene de una
+  // cotizacion que ya esta "aprobada" -- en cuanto el administrador la aprueba, "libera" la
+  // orden para que cualquier tecnico la inicie, sin tener que esperar a que alguien
+  // administrativo la cree por el. Crear una orden Pre sin cotizacion (o con una que no esta
+  // aprobada) sigue siendo "dashboard.view", una decision mas administrativa.
+  if (limited && data.flow_type !== 'post') {
+    const quote = data.quote_id ? await quoteRepository.findById(data.quote_id) : null;
+    if (!quote || quote.status !== 'aprobada') {
+      throw new ApiError(403, 'Solo puedes crear una orden de trabajo del flujo Post, o del flujo Pre a partir de una cotización ya aprobada.');
+    }
+  }
   // El numero se puede escribir a mano (el de la orden fisica del talonario); vacio = automatico.
   const number = await numberingService.resolveNumber('work_order', requestedNumber, { findByNumber: workOrderRepository.findIdByNumber, label: 'una orden de trabajo' });
   if (data.total === '' || data.total === null || data.total === undefined) data.total = 0;
@@ -56,10 +85,12 @@ export async function create({ items, number: requestedNumber, ...data }) {
   if (data.hp === '') data.hp = null;
   if (data.quote_id === '' || data.quote_id === undefined) data.quote_id = null;
   if (data.machine_id === '' || data.machine_id === undefined) data.machine_id = null;
+  if (data.project_id === '' || data.project_id === undefined) data.project_id = null;
   if (data.received_at === '') data.received_at = null;
   if (data.delivery_at === '') data.delivery_at = null;
   normalizePostPricing(data);
   normalizePaperForm(data);
+  await syncProjectText(data);
   const order = await workOrderRepository.create({ ...data, number }, items);
 
   // Aviso de "orden creada" (lo manda n8n, ver services/notificationService.js).
@@ -89,10 +120,12 @@ export async function update(id, { items, client_name, created_at, updated_at,
   }
   if (data.quote_id === '') data.quote_id = null;
   if (data.machine_id === '') data.machine_id = null;
+  if (data.project_id === '') data.project_id = null;
   if (data.received_at === '') data.received_at = null;
   if (data.delivery_at === '') data.delivery_at = null;
   normalizePostPricing(data);
   normalizePaperForm(data);
+  await syncProjectText(data);
   return workOrderRepository.update(id, data, items);
 }
 

@@ -103,7 +103,8 @@ const ROLE_DEFS = [
     name: 'Consulta',
     description: 'Solo lectura',
     permissions: [
-      'dashboard.view',
+      // Sin 'dashboard.view': ese permiso abre crear/editar/borrar cotizaciones,
+      // OT, maquinas y mantenimientos (ver migraciones/060_consulta_sin_dashboard.sql).
       'users.view',
       'roles.view',
       'permissions.view',
