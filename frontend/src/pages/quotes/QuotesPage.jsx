@@ -8,6 +8,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { quotesApi } from '../../api/quotesApi.js';
 import { useAuth } from '../../hooks/useAuth.js';
+import { formatCurrency } from '../../lib/currency.js';
 import { FileText, Plus, Search, Eye, Pencil, Trash2, ClipboardList, Network, Mail, Copy } from 'lucide-react';
 import DownloadSplitButton from '../../components/quotes/DownloadSplitButton.jsx';
 import QuoteStatusTimeline from '../../components/quotes/QuoteStatusTimeline.jsx';
@@ -155,7 +156,7 @@ export default function QuotesPage({ flowType = 'pre' }) {
                     </p>
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                    {q.total > 0 && <span style={{ fontWeight: 700, color: '#10b981', fontSize: 15 }}>Q {Number(q.total).toFixed(2)}</span>}
+                    {q.total != null && <span style={{ fontWeight: 700, color: Number(q.total) < 0 ? '#ef4444' : '#10b981', fontSize: 15 }}>{formatCurrency(q.total)}</span>}
                     {/* Solo aparece si la cotizacion ya esta "aprobada": abre el formulario de
                         Orden de Trabajo prellenado con los datos de este equipo/cotizacion. En
                         cuanto se aprueba, la orden queda "liberada" tambien para un Tecnico

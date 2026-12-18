@@ -266,6 +266,16 @@ export default function QuoteFormPage({ flowType = 'pre' }) {
   const handleSubmit = async () => {
     if (!form.client_id) return notify.error('Selecciona un cliente');
     if (!form.date) return notify.error('Ingresa la fecha');
+    // Mismas reglas que valida el servidor (quoteService.assertValidAmounts): aqui solo
+    // se avisa antes de mandar, para que el usuario no espere un error del servidor.
+    // El min="0" de los inputs no basta: el navegador no lo hace cumplir al escribir.
+    const lineasLlenas = equipments.flatMap(eq => [...eq.labor, ...eq.parts]).filter(l => l.description?.trim());
+    const malCantidad = lineasLlenas.find(l => !(parseFloat(l.quantity) > 0));
+    if (malCantidad) return notify.error(`"${malCantidad.description.trim()}": la cantidad debe ser mayor que 0`);
+    const malPrecio = lineasLlenas.find(l => (parseFloat(l.unit_price) || 0) < 0);
+    if (malPrecio) return notify.error(`"${malPrecio.description.trim()}": el precio no puede ser negativo`);
+    if (discount < 0) return notify.error('El descuento no puede ser negativo');
+    if (discount > grandSubtotal) return notify.error('El descuento no puede ser mayor que el subtotal');
     setSaving(true);
     try {
       // Descarta las filas que quedaron sin llenar (descripcion vacia, la que trae

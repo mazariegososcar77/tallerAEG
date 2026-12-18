@@ -61,10 +61,49 @@ function dropBlankItems(items) {
 
 // Calcula el subtotal (suma de cantidad x precio de cada item) y el total
 // (subtotal menos el descuento) de una cotizacion.
-function calcTotals(items, discount) {
-  const subtotal = items.reduce((s, i) => s + (parseFloat(i.quantity) || 1) * (parseFloat(i.unit_price) || 0), 0);
-  const total = subtotal - (parseFloat(discount) || 0);
+// Antes una cantidad vacia o 0 contaba como 1 ("|| 1") mientras la pantalla la
+// contaba como 0, y los dos totales no cuadraban. Ahora cuenta 0, igual que la
+// pantalla (y de todos modos assertValidAmounts ya no deja pasar cantidades <= 0).
+export function calcTotals(items, discount) {
+  const subtotal = round2(items.reduce((s, i) => s + (parseFloat(i.quantity) || 0) * (parseFloat(i.unit_price) || 0), 0));
+  const total = round2(subtotal - (parseFloat(discount) || 0));
   return { subtotal, total };
+}
+
+// Redondea a centavos para que sumas como 0.1 + 0.2 no dejen 0.30000000000000004.
+function round2(n) {
+  return Math.round(n * 100) / 100;
+}
+
+/**
+ * Revisa que los montos de la cotizacion tengan sentido ANTES de guardarla:
+ * cada linea con cantidad mayor que 0 y precio no negativo, y un descuento entre 0
+ * y el subtotal. Sin esto se podia guardar una cotizacion con total negativo (la
+ * 0011 del QA quedo en -2000). Se valida aqui y no solo en la pantalla porque la
+ * pantalla se puede saltar (otra pestana, una llamada directa a la API); la
+ * pantalla solo avisa antes, la regla de verdad vive en el servidor.
+ * No devuelve nada: si algo no cumple, lanza un ApiError 400 con el problema.
+ */
+export function assertValidAmounts(items, discount) {
+  items.forEach((i, idx) => {
+    const linea = `Línea ${idx + 1} (${(i.description || '').trim() || 'sin descripción'})`;
+    const qty = Number(i.quantity);
+    const price = Number(i.unit_price === '' || i.unit_price === undefined || i.unit_price === null ? 0 : i.unit_price);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      throw new ApiError(400, `${linea}: la cantidad debe ser mayor que 0.`);
+    }
+    if (!Number.isFinite(price) || price < 0) {
+      throw new ApiError(400, `${linea}: el precio no puede ser negativo.`);
+    }
+  });
+  const desc = Number(discount === '' || discount === undefined || discount === null ? 0 : discount);
+  if (!Number.isFinite(desc) || desc < 0) {
+    throw new ApiError(400, 'El descuento no puede ser negativo.');
+  }
+  const { subtotal } = calcTotals(items, 0);
+  if (desc > subtotal) {
+    throw new ApiError(400, `El descuento (Q.${desc.toFixed(2)}) no puede ser mayor que el subtotal (Q.${subtotal.toFixed(2)}).`);
+  }
 }
 
 // Devuelve la lista completa de cotizaciones.
@@ -89,14 +128,17 @@ export async function getById(id) {
 // no es una columna de "quotes", asi que se separa del resto del payload antes
 // de guardar.
 export async function create({ items, work_order_id, client_name, client_contacts, ...data }) {
-  const number = await numberingService.getNextNumber('quote');
   normalize(data);
   items = dropBlankItems(items);
-  if (items.length > 0) {
-    const { subtotal, total } = calcTotals(items, data.discount);
-    data.subtotal = subtotal;
-    data.total = total;
-  }
+  assertValidAmounts(items, data.discount);
+  // Siempre se recalcula, aunque no haya lineas (subtotal 0): nunca se guarda el
+  // subtotal/total que mande la pantalla.
+  const { subtotal, total } = calcTotals(items, data.discount);
+  data.subtotal = subtotal;
+  data.total = total;
+  // El numero se pide DESPUES de validar, para no gastar un correlativo en una
+  // cotizacion que se rechaza (asi no quedan huecos en la numeracion por esto).
+  const number = await numberingService.getNextNumber('quote');
   const quote = await quoteRepository.create({ ...data, number }, items);
   if (work_order_id) {
     await workOrderRepository.update(work_order_id, { quote_id: quote.id });
@@ -117,11 +159,13 @@ export async function update(id, { items, client_name, client_contacts, created_
   // `items === undefined` significa "no tocar las lineas" (ver workOrderRepository.update);
   // solo se filtran las vacias cuando SI vienen lineas nuevas para guardar.
   if (items !== undefined) items = dropBlankItems(items);
-  if (items && items.length > 0) {
-    const { subtotal, total } = calcTotals(items, data.discount);
-    data.subtotal = subtotal;
-    data.total = total;
-  }
+  // Si no vienen lineas, se valida y recalcula con las que ya estan guardadas, para
+  // que un cambio de descuento solo tampoco pueda dejar el total en negativo.
+  const lineas = items !== undefined ? items : (existing.items || []);
+  assertValidAmounts(lineas, data.discount);
+  const { subtotal, total } = calcTotals(lineas, data.discount);
+  data.subtotal = subtotal;
+  data.total = total;
   return quoteRepository.update(id, data, items);
 }
 
