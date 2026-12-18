@@ -179,7 +179,9 @@ export default function QuotesPage({ flowType = 'pre' }) {
                     )}
                     <button onClick={() => setPdfQuote(q)} title="Visualizar PDF" style={{ background: 'var(--c-surface-2)', border: 'none', borderRadius: 7, padding: '7px 10px', cursor: 'pointer', color: '#3b82f6' }}><Eye size={16} /></button>
                     <DownloadSplitButton onDownload={(withDiscount) => handleDownloadPDF(q, withDiscount)} />
-                    {canEdit && (
+                    {/* Aprobada, rechazada o vencida ya no se edita (el servidor responde 409):
+                        se reinicia a Borrador o se duplica. */}
+                    {canEdit && !['aprobada', 'rechazada', 'vencida'].includes(q.status) && (
                       <button onClick={() => navigate(basePath + '/' + q.id + '/editar')} title="Editar cotización" style={{ background: 'var(--c-surface-2)', border: 'none', borderRadius: 7, padding: '7px 10px', cursor: 'pointer', color: '#94a3b8' }}><Pencil size={16} /></button>
                     )}
                     {canEdit && (

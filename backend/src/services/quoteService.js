@@ -146,6 +146,18 @@ export async function create({ items, work_order_id, client_name, client_contact
   return quote;
 }
 
+// Estados en los que la cotizacion ya no se puede editar: el cliente ya la aprobo o
+// rechazo, o vencio. Editarla ahi cambiaba precios de algo que el cliente ya vio
+// (la 0011 del QA se edito estando aprobada). Para corregirla hay que reiniciarla a
+// Borrador, que exige el permiso quotes.reset-status (ver updateStatus), o duplicarla.
+const NOT_EDITABLE = ['aprobada', 'rechazada', 'vencida'];
+
+export function assertEditable(status) {
+  if (NOT_EDITABLE.includes(status)) {
+    throw new ApiError(409, `La cotización está "${status}" y ya no se puede editar. Reiníciala a Borrador o duplícala para cambiarla.`);
+  }
+}
+
 // Edita una cotizacion existente, recalculando subtotal/total igual que al crear.
 // Se descartan client_name y client_contacts (no son columnas reales, las agrega el
 // repositorio por JOIN/subconsulta solo para mostrarlas -- client_contacts lo usa la
@@ -155,6 +167,7 @@ export async function create({ items, work_order_id, client_name, client_contact
 export async function update(id, { items, client_name, client_contacts, created_at, updated_at, ...data }) {
   const existing = await quoteRepository.findById(id);
   if (!existing) throw new ApiError(404, 'Cotización no encontrada');
+  assertEditable(existing.status);
   normalize(data);
   // `items === undefined` significa "no tocar las lineas" (ver workOrderRepository.update);
   // solo se filtran las vacias cuando SI vienen lineas nuevas para guardar.
