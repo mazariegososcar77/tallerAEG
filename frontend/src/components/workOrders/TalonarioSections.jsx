@@ -187,11 +187,13 @@ export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker,
           {orderKind !== 'motor' && (
             <>
               <div style={sub}>Extracción de lodo</div>
-              <div style={{ maxWidth: isMobile ? '100%' : 420 }}>
-                <CheckGroup options={LODO_CHECKS} values={workTypes} onToggle={toggleWork} cols={2} isMobile={isMobile} mobileCols={2} />
+              <div style={{ maxWidth: isMobile ? '100%' : 620 }}>
+                <CheckGroup options={LODO_CHECKS} values={workTypes} onToggle={toggleWork} cols={3} isMobile={isMobile} mobileCols={2} />
               </div>
-              <div style={{ marginTop: 10, maxWidth: isMobile ? '100%' : 200 }}>
+              <div style={{ ...grid(isMobile, 3, 2), marginTop: 10, maxWidth: isMobile ? '100%' : 520 }}>
                 <Field label="No. de camiones"><Txt form={form} set={set} name="sludge_trucks_count" upper={false} /></Field>
+                <Field label="Medición de oxígeno"><Txt form={form} set={set} name="oxygen_measurement" upper={false} /></Field>
+                <Field label="Medición de lodo"><Txt form={form} set={set} name="sludge_measurement" upper={false} /></Field>
               </div>
             </>
           )}

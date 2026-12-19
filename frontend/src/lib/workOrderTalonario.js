@@ -19,6 +19,10 @@ export const WORK_CHECKS = [
 export const LODO_CHECKS = [
   { value: 'extraccion_lodo_8m3', label: '8 mts³' },
   { value: 'extraccion_lodo_12m3', label: '12 mts³' },
+  { value: 'limpieza_manual', label: 'Limpieza manual' },
+  { value: 'camion_vactor', label: 'Camión Vactor' },
+  { value: 'tonel_cloro', label: 'Tonel de cloro' },
+  { value: 'pastillas_cloro', label: 'Pastillas de cloro' },
 ];
 
 // Tipo de equipo (casillas), en el orden del papel.
