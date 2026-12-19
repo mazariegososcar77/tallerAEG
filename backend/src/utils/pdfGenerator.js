@@ -497,14 +497,18 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
   // Rebobinado/cambio de conexion/calculo de voltaje/extraccion de humedad son tareas de
   // reparacion de motor electrico: no aplican a una OT PTAR (bombas/extraccion de lodo).
   if (!isPtar) threeColList(marcados(TALONARIO_WORK, workTypes));
-  const eq = etiquetasEquipo(order.equipment_type, tiposEquipo);
-  if (eq.aireadores.length) fila(['Aireadores:', eq.aireadores.join(', ')], null, 75);
-  fila(['Turbina Kw:', eq.turbinaKw], ['Turbina Hp:', eq.turbinaHp], 75, 75);
-  if (eq.tipos.length) {
-    ensureSpace(14);
-    doc.fillColor(NEGRO).fontSize(9).font('Helvetica-Bold').text('Tipo de equipo:', L, y);
-    y += 14;
-    threeColList(eq.tipos);
+  // Aireadores/Turbina y Tipo de equipo son equipo de motores -- no aplican a una OT PTAR
+  // (mantenimiento de pozos, sin equipo propio que clasificar).
+  if (!isPtar) {
+    const eq = etiquetasEquipo(order.equipment_type, tiposEquipo);
+    if (eq.aireadores.length) fila(['Aireadores:', eq.aireadores.join(', ')], null, 75);
+    fila(['Turbina Kw:', eq.turbinaKw], ['Turbina Hp:', eq.turbinaHp], 75, 75);
+    if (eq.tipos.length) {
+      ensureSpace(14);
+      doc.fillColor(NEGRO).fontSize(9).font('Helvetica-Bold').text('Tipo de equipo:', L, y);
+      y += 14;
+      threeColList(eq.tipos);
+    }
   }
   y += 6;
 
@@ -532,25 +536,23 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
     y += 6;
   }
 
-  // ── DATOS DEL EQUIPO ──────────────────────────────────────
-  sectionHeader('DATOS DEL EQUIPO');
-  // Datos electricos del motor: no aplican a una OT PTAR (bombas/extraccion de lodo, sin
-  // motor que reparar). Se arma la lista de campos y se emparejan de a dos (misma logica
-  // de `fila`) para no repetir el resto de filas por cada combinacion posible.
-  const equipoFields = [
-    ...(isPtar ? [] : [['HP:', order.hp, 30], ['Kw:', order.kw, 30], ['Volt.:', order.voltage, 40], ['Amp.:', order.amperage, 40]]),
-    ['Marca:', order.brand, 45],
-    ...(isPtar ? [] : [['RPM:', order.rpm, 40]]),
-    ['Modelo:', order.model, 50], ['Frame:', order.frame, 45],
-    ['Bomba marca:', order.pump_brand, 80], ['Serie:', order.serial, 40],
-    ['Impeller:', order.pump_impeller, 55], ['B.M.:', order.pump_bm, 35],
-    ['Medida de sello:', order.pump_seal_size, 90],
-    ['Tipo de sello:', PUMP_SEAL_TYPE_LABELS[order.pump_seal_type] || order.pump_seal_type, 80],
-  ];
-  for (let i = 0; i < equipoFields.length; i += 2) {
-    const [l1, v1, w1] = equipoFields[i];
-    const next = equipoFields[i + 1];
-    fila([l1, v1], next ? [next[0], next[1]] : null, w1, next ? next[2] : undefined);
+  // ── DATOS DEL EQUIPO ("ficha" del motor/bomba) -- no aplica a una OT PTAR ──
+  if (!isPtar) {
+    sectionHeader('DATOS DEL EQUIPO');
+    const equipoFields = [
+      ['HP:', order.hp, 30], ['Kw:', order.kw, 30], ['Volt.:', order.voltage, 40], ['Amp.:', order.amperage, 40],
+      ['Marca:', order.brand, 45], ['RPM:', order.rpm, 40],
+      ['Modelo:', order.model, 50], ['Frame:', order.frame, 45],
+      ['Bomba marca:', order.pump_brand, 80], ['Serie:', order.serial, 40],
+      ['Impeller:', order.pump_impeller, 55], ['B.M.:', order.pump_bm, 35],
+      ['Medida de sello:', order.pump_seal_size, 90],
+      ['Tipo de sello:', PUMP_SEAL_TYPE_LABELS[order.pump_seal_type] || order.pump_seal_type, 80],
+    ];
+    for (let i = 0; i < equipoFields.length; i += 2) {
+      const [l1, v1, w1] = equipoFields[i];
+      const next = equipoFields[i + 1];
+      fila([l1, v1], next ? [next[0], next[1]] : null, w1, next ? next[2] : undefined);
+    }
   }
   if (order.reported_problem) {
     ensureSpace(24);
