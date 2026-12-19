@@ -115,7 +115,11 @@ const Txt = ({ form, set, name, upper = true, type = 'text', ...rest }) => (
 // (opcional): si viene, reemplaza el campo "Proyecto" de texto libre por el selector
 // de sub-proyecto del cliente (ver ProjectPicker.jsx) -- solo la Orden de Trabajo lo
 // usa hoy; la Orden de Servicio sigue con el texto libre de siempre.
-export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker, projectPicker, orderKind = 'motor' }) {
+// `orderKind` solo lo manda WorkOrderFormPage ('motor'/'ptar', ver AppRoutes.jsx): una OT
+// Motores oculta "Extraccion de lodo" y una OT PTAR oculta "Fisico". La Orden de Servicio
+// (ServiceOrderFormPage) NO manda esta prop -- sigue mostrando las dos secciones, igual que
+// antes de que existiera la OT PTAR (su talonario nunca se dividio).
+export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker, projectPicker, orderKind }) {
   const tablet = useIsTablet();
   const grid = (m, cols, mobileCols) => gridBase(m, tablet, cols, mobileCols);
   const toggleIn = (key, value) => setForm((f) => {
@@ -167,7 +171,7 @@ export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker,
           <div style={sub}>Tipo de equipo</div>
           <EquipmentTypeChecks values={et.subtypes} onToggle={(v) => toggleEt('subtypes', v)} isMobile={isMobile} />
 
-          {orderKind === 'ptar' && (
+          {orderKind !== 'motor' && (
             <>
               <div style={sub}>Extracción de lodo</div>
               <div style={{ maxWidth: isMobile ? '100%' : 420 }}>
@@ -176,7 +180,7 @@ export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker,
             </>
           )}
 
-          {orderKind === 'motor' && (
+          {orderKind !== 'ptar' && (
             <>
               <div style={sub}>Físico</div>
               <CheckGroup options={PHYSICAL_CHECKS} values={form.physical_parts} onToggle={(v) => toggleIn('physical_parts', v)} cols={4} isMobile={isMobile} />
