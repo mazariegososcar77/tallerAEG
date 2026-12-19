@@ -229,7 +229,7 @@ export default function ServiceOrderFormPage() {
 
       {/* Botón guardar fijo en móvil (igual que la Orden de Trabajo) */}
       {isMobile && (
-        <div style={{ position:'sticky', top:0, zIndex:100, padding:'8px 16px', background:C.bg, borderBottom:'1px solid '+C.border }}>
+        <div style={{ position:'sticky', top:0, zIndex:20, padding:'8px 16px', background:C.bg, borderBottom:'1px solid '+C.border }}>
           <div style={{ display:'flex', gap:8 }}>
             {isEdit && (
               <button onClick={handleViewPDF} title="Visualizar el PDF de la orden" style={{ background:'#10b981', border:'none', color:'#fff', padding:'10px 14px', borderRadius:6, fontWeight:700, fontSize:13, cursor:'pointer', display:'flex', alignItems:'center', gap:7 }}>

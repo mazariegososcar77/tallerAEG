@@ -366,7 +366,11 @@ export default function WorkOrderFormPage({ flowType = 'pre', orderKind = 'motor
           arriba al hacer scroll -- antes solo la barra de botones era sticky, así que
           el número de orden, el estado y las pestañas se perdían de vista en cuanto se
           bajaba en la pantalla. */}
-      <div style={isMobile ? { position:'sticky', top:0, zIndex:100 } : undefined}>
+      {/* zIndex 20: por debajo del menu lateral movil (overlay z-30, cajon z-40 en
+          Sidebar.jsx) -- con 100 este bloque se quedaba por ENCIMA del menu al abrirlo
+          desde aqui, partiendo la pantalla en dos (menu a un lado, formulario intacto
+          al otro) en vez de que el menu cubra todo. */}
+      <div style={isMobile ? { position:'sticky', top:0, zIndex:20 } : undefined}>
 
         {/* Topbar: numero de orden y estado ("datos generales") */}
         <div style={{ background:C.card, borderBottom:'1px solid '+C.border, padding:'10px 16px', display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:8 }}>

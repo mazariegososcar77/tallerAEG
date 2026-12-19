@@ -528,13 +528,24 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
 
   // ── DATOS DEL EQUIPO ──────────────────────────────────────
   sectionHeader('DATOS DEL EQUIPO');
-  fila(['HP:', order.hp], ['Kw:', order.kw], 30, 30);
-  fila(['Volt.:', order.voltage], ['Amp.:', order.amperage], 40, 40);
-  fila(['Marca:', order.brand], ['RPM:', order.rpm], 45, 40);
-  fila(['Modelo:', order.model], ['Frame:', order.frame], 50, 45);
-  fila(['Bomba marca:', order.pump_brand], ['Serie:', order.serial], 80, 40);
-  fila(['Impeller:', order.pump_impeller], ['B.M.:', order.pump_bm], 55, 35);
-  fila(['Medida de sello:', order.pump_seal_size], ['Tipo de sello:', PUMP_SEAL_TYPE_LABELS[order.pump_seal_type] || order.pump_seal_type], 90, 80);
+  // Datos electricos del motor: no aplican a una OT PTAR (bombas/extraccion de lodo, sin
+  // motor que reparar). Se arma la lista de campos y se emparejan de a dos (misma logica
+  // de `fila`) para no repetir el resto de filas por cada combinacion posible.
+  const equipoFields = [
+    ...(isPtar ? [] : [['HP:', order.hp, 30], ['Kw:', order.kw, 30], ['Volt.:', order.voltage, 40], ['Amp.:', order.amperage, 40]]),
+    ['Marca:', order.brand, 45],
+    ...(isPtar ? [] : [['RPM:', order.rpm, 40]]),
+    ['Modelo:', order.model, 50], ['Frame:', order.frame, 45],
+    ['Bomba marca:', order.pump_brand, 80], ['Serie:', order.serial, 40],
+    ['Impeller:', order.pump_impeller, 55], ['B.M.:', order.pump_bm, 35],
+    ['Medida de sello:', order.pump_seal_size, 90],
+    ['Tipo de sello:', PUMP_SEAL_TYPE_LABELS[order.pump_seal_type] || order.pump_seal_type, 80],
+  ];
+  for (let i = 0; i < equipoFields.length; i += 2) {
+    const [l1, v1, w1] = equipoFields[i];
+    const next = equipoFields[i + 1];
+    fila([l1, v1], next ? [next[0], next[1]] : null, w1, next ? next[2] : undefined);
+  }
   if (order.reported_problem) {
     ensureSpace(24);
     doc.fillColor(NEGRO).font('Helvetica-Bold').fontSize(9).text('Falla o problema:', L, y);
