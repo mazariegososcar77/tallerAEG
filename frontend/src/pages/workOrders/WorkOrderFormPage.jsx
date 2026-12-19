@@ -344,46 +344,52 @@ export default function WorkOrderFormPage({ flowType = 'pre' }) {
   return (
     <div className="-m-4 min-h-app sm:-m-6" style={{ background:C.bg, padding:0 }}>
 
-      {/* Topbar */}
-      <div style={{ background:C.card, borderBottom:'1px solid '+C.border, padding:'10px 16px', display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:8 }}>
-        <div style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
-          <button onClick={() => navigate(ordersBasePath)} style={{ background:C.dark, border:'1px solid '+C.border, color:C.muted, padding:'9px 14px', borderRadius:6, cursor:'pointer', fontSize:12 }}>
-            ← Volver
-          </button>
-          <span style={{ fontSize:isMobile?13:15, fontWeight:700, color:C.text }}>{isEdit ? 'Editar Orden' : 'Nueva Orden de Trabajo'}</span>
-          <OrderNumberStamp value={form.number ?? ''} onChange={(v) => set('number', v)} />
-          <span style={{ background:statusColor+'22', border:'1px solid '+statusColor+'44', color:statusColor, padding:'3px 10px', borderRadius:4, fontSize:11, fontWeight:700, display:'flex', alignItems:'center', gap:5 }}>
-            <span style={{ width:6, height:6, background:statusColor, borderRadius:'50%', display:'inline-block' }}></span>
-            {statusLabel}
-          </span>
-        </div>
-        {!isMobile && <div style={{ display:'flex', gap:8 }}>
-          {isEdit && (
-            <button onClick={handleViewPDF} title="Visualizar el PDF de la orden" style={{ background:'#10b981', border:'none', color:'#fff', padding:'8px 16px', borderRadius:6, fontWeight:700, fontSize:13, cursor:'pointer', display:'flex', alignItems:'center', gap:7 }}>
-              <ViewPdfIcon /> PDF
-            </button>
-          )}
-          <button onClick={handleSubmit} disabled={saving} style={{ background:C.orange, border:'none', color:'#fff', padding:'8px 18px', borderRadius:6, fontWeight:700, fontSize:13, cursor:'pointer', display:'flex', alignItems:'center', gap:7, opacity:saving?0.7:1 }}>
-            <SaveIcon /> {saving ? 'Guardando...' : 'Guardar Orden'}
-          </button>
-        </div>}
-      </div>
+      {/* En móvil, todo este bloque (datos generales + botones) queda fijo arriba al
+          hacer scroll -- antes solo la barra de botones era sticky, así que el número
+          de orden y el estado se perdían de vista en cuanto se bajaba en la pantalla. */}
+      <div style={isMobile ? { position:'sticky', top:0, zIndex:100 } : undefined}>
 
-      {/* Botón guardar sticky en móvil */}
-      {isMobile && (
-        <div style={{ position:'sticky', top:0, zIndex:100, padding:'8px 16px', background:C.bg, borderBottom:'1px solid '+C.border }}>
-          <div style={{ display:'flex', gap:8 }}>
+        {/* Topbar: numero de orden y estado ("datos generales") */}
+        <div style={{ background:C.card, borderBottom:'1px solid '+C.border, padding:'10px 16px', display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:8 }}>
+          <div style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
+            <button onClick={() => navigate(ordersBasePath)} style={{ background:C.dark, border:'1px solid '+C.border, color:C.muted, padding:'9px 14px', borderRadius:6, cursor:'pointer', fontSize:12 }}>
+              ← Volver
+            </button>
+            <span style={{ fontSize:isMobile?13:15, fontWeight:700, color:C.text }}>{isEdit ? 'Editar Orden' : 'Nueva Orden de Trabajo'}</span>
+            <OrderNumberStamp value={form.number ?? ''} onChange={(v) => set('number', v)} />
+            <span style={{ background:statusColor+'22', border:'1px solid '+statusColor+'44', color:statusColor, padding:'3px 10px', borderRadius:4, fontSize:11, fontWeight:700, display:'flex', alignItems:'center', gap:5 }}>
+              <span style={{ width:6, height:6, background:statusColor, borderRadius:'50%', display:'inline-block' }}></span>
+              {statusLabel}
+            </span>
+          </div>
+          {!isMobile && <div style={{ display:'flex', gap:8 }}>
             {isEdit && (
-              <button onClick={handleViewPDF} title="Visualizar el PDF de la orden" style={{ background:'#10b981', border:'none', color:'#fff', padding:'10px 14px', borderRadius:6, fontWeight:700, fontSize:13, cursor:'pointer', display:'flex', alignItems:'center', gap:7 }}>
+              <button onClick={handleViewPDF} title="Visualizar el PDF de la orden" style={{ background:'#10b981', border:'none', color:'#fff', padding:'8px 16px', borderRadius:6, fontWeight:700, fontSize:13, cursor:'pointer', display:'flex', alignItems:'center', gap:7 }}>
                 <ViewPdfIcon /> PDF
               </button>
             )}
-            <button onClick={handleSubmit} disabled={saving} style={{ background:C.orange, border:'none', color:'#fff', padding:'10px', borderRadius:6, fontWeight:700, fontSize:13, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:7, flex:1, opacity:saving?0.7:1 }}>
+            <button onClick={handleSubmit} disabled={saving} style={{ background:C.orange, border:'none', color:'#fff', padding:'8px 18px', borderRadius:6, fontWeight:700, fontSize:13, cursor:'pointer', display:'flex', alignItems:'center', gap:7, opacity:saving?0.7:1 }}>
               <SaveIcon /> {saving ? 'Guardando...' : 'Guardar Orden'}
             </button>
-          </div>
+          </div>}
         </div>
-      )}
+
+        {/* Botones de guardar/PDF en móvil */}
+        {isMobile && (
+          <div style={{ padding:'8px 16px', background:C.bg, borderBottom:'1px solid '+C.border }}>
+            <div style={{ display:'flex', gap:8 }}>
+              {isEdit && (
+                <button onClick={handleViewPDF} title="Visualizar el PDF de la orden" style={{ background:'#10b981', border:'none', color:'#fff', padding:'10px 14px', borderRadius:6, fontWeight:700, fontSize:13, cursor:'pointer', display:'flex', alignItems:'center', gap:7 }}>
+                  <ViewPdfIcon /> PDF
+                </button>
+              )}
+              <button onClick={handleSubmit} disabled={saving} style={{ background:C.orange, border:'none', color:'#fff', padding:'10px', borderRadius:6, fontWeight:700, fontSize:13, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:7, flex:1, opacity:saving?0.7:1 }}>
+                <SaveIcon /> {saving ? 'Guardando...' : 'Guardar Orden'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Pestañas: son demasiados campos (todo el talonario) para una sola pantalla larga */}
       <div style={{ display:'flex', gap:6, overflowX:'auto', padding: isMobile ? '10px 12px' : '10px 20px', background:C.card, borderBottom:'1px solid '+C.border }}>
