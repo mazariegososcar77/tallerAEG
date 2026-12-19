@@ -212,7 +212,8 @@ export default function QuoteFormPage({ flowType = 'pre' }) {
         setForm(f => ({ ...f, client_id: order.client_id, project_id: order.project_id || null, work_type: order.work_type || '' }));
         const labor = [];
         if (order.labor_price) labor.push({ description:'Mano de obra (estimado, ajustar segun diagnostico)', quantity:1, unit_price:order.labor_price });
-        if (order.torno_price) labor.push({ description:'Torno', quantity:1, unit_price:order.torno_price });
+        if (order.torno_price) labor.push({ description:'Torno 1', quantity:1, unit_price:order.torno_price });
+        if (order.torno_price_2) labor.push({ description:'Torno 2', quantity:1, unit_price:order.torno_price_2 });
         const parts = [];
         if (order.parts_price) parts.push({ description:'Repuestos (estimado, ajustar segun diagnostico)', quantity:1, unit_price:order.parts_price });
         setEquipments([{
