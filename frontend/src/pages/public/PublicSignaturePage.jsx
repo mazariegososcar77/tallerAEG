@@ -16,7 +16,7 @@ import { publicServiceOrdersApi } from '../../api/serviceOrdersApi.js';
 import { notify } from '../../lib/toast.js';
 import SignaturePad from '../../components/reports/SignaturePad.jsx';
 import WorkReportSummary from '../../components/reports/PublicReportSummary.jsx';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, UserCheck } from 'lucide-react';
 
 const C = { bg:'#f3f6f4', card:'#ffffff', border:'#e2e8e4', text:'#1e293b', muted:'#64748b', orange:'#CA8A04', green:'#164B2C' };
 
@@ -38,17 +38,31 @@ export default function PublicSignaturePage() {
       });
   }, [token]);
 
+  const publicApi = kind === 'work_report' ? publicWorkReportsApi : publicServiceOrdersApi;
+
   const handleSave = async (file, name) => {
     try {
-      const api = kind === 'work_report' ? publicWorkReportsApi : publicServiceOrdersApi;
-      await api.setSignature(token, file, name);
+      await publicApi.setSignature(token, file, name);
       setJustSigned(true);
     } catch (e) {
+      if (e.status === 409) {
+        // El enlace se comparte por WhatsApp y alguien mas ya firmo (quizas lo
+        // abrieron en dos telefonos a la vez): se trae otra vez el documento
+        // para mostrar quien firmo, en vez de un error generico.
+        notify.error('Este documento ya fue firmado por otra persona');
+        publicApi.get(token).then(setDoc).catch(() => {});
+        return;
+      }
       notify.error(e.message || 'No se pudo guardar la firma');
     }
   };
 
   const docLabel = kind === 'service_order' ? 'Orden de Servicio' : 'Reporte';
+  // Si el documento ya tenia firma ANTES de que esta persona pudiera firmar
+  // (lo abrio despues de que alguien mas ya lo hizo, por el mismo link de
+  // WhatsApp), es un caso distinto de "justSigned" (esta persona firmo
+  // ahorita): el mensaje no debe decir "Gracias", sino que ya lo firmo otro.
+  const signedByOther = Boolean(doc?.already_signed) && !justSigned;
 
   return (
     <div className="min-h-app" style={{ background:C.bg, display:'flex', flexDirection:'column', alignItems:'center', padding:'32px 16px' }}>
@@ -64,8 +78,20 @@ export default function PublicSignaturePage() {
           <p style={{ textAlign:'center', color:C.muted }}>Cargando...</p>
         ) : (doc.already_signed || justSigned) ? (
           <div style={{ textAlign:'center', padding:'12px 0' }}>
-            <CheckCircle2 size={40} color={C.green} style={{ marginBottom:10 }} />
-            <p style={{ fontWeight:700, color:C.text, margin:'0 0 4px' }}>¡Gracias! Firma registrada.</p>
+            {signedByOther ? (
+              <>
+                <UserCheck size={40} color={C.muted} style={{ marginBottom:10 }} />
+                <p style={{ fontWeight:700, color:C.text, margin:'0 0 4px' }}>Este documento ya fue firmado.</p>
+                <p style={{ color:C.muted, fontSize:13, margin:'0 0 4px' }}>
+                  Ya fue firmado por otra persona. Este enlace ya no admite otra firma.
+                </p>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 size={40} color={C.green} style={{ marginBottom:10 }} />
+                <p style={{ fontWeight:700, color:C.text, margin:'0 0 4px' }}>¡Gracias! Firma registrada.</p>
+              </>
+            )}
             <p style={{ color:C.muted, fontSize:13, margin:'0 0 16px' }}>
               {docLabel} No. {doc.number} — {doc.equipment_name || 'equipo'}
             </p>

@@ -159,9 +159,15 @@ export async function getPublicByToken(token) {
 }
 
 // Guarda la firma del cliente desde el enlace publico (sin sesion): resuelve la orden a
-// partir del token y reutiliza setSignature.
+// partir del token y reutiliza setSignature. A diferencia de setSignature (que si permite
+// reemplazar la firma a quien tiene sesion), aqui se bloquea en cuanto ya existe una firma:
+// el enlace se comparte por WhatsApp y lo puede abrir mas de una persona -- se "quema" en
+// cuanto alguien firma, para que un segundo que lo abra despues no sobreescriba la firma.
 export async function setPublicClientSignature(token, name, file, objectPath = null) {
   const order = await serviceOrderRepository.findByPublicToken(token);
   if (!order) throw new ApiError(404, 'Enlace invalido o vencido');
+  if (order.client_signature_url) {
+    throw new ApiError(409, 'Esta orden ya fue firmada por otra persona');
+  }
   return setSignature(order.id, 'client', name, file, objectPath);
 }
