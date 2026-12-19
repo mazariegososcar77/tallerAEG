@@ -84,6 +84,13 @@ export default function AppRoutes() {
         <Route path="ordenes/nueva" element={<ProtectedRoute permission={["dashboard.view", "work-orders.create"]}><WorkOrderFormPage /></ProtectedRoute>} />
         <Route path="ordenes/:id/editar" element={<ProtectedRoute permission="dashboard.view"><WorkOrderFormPage /></ProtectedRoute>} />
 
+        {/* --- Rutas de OT PTAR (extraccion de lodo) --- Mismas pantallas de Ordenes de
+             Trabajo con orderKind="ptar": listado, numeracion (prefijo "PTAR-") y talonario
+             separados de la OT de Motores, mismos permisos (ver WorkOrderFormPage.jsx). --- */}
+        <Route path="ordenes-ptar" element={<ProtectedRoute permission="work-orders.view"><WorkOrdersPage orderKind="ptar" /></ProtectedRoute>} />
+        <Route path="ordenes-ptar/nueva" element={<ProtectedRoute permission={["dashboard.view", "work-orders.create"]}><WorkOrderFormPage orderKind="ptar" /></ProtectedRoute>} />
+        <Route path="ordenes-ptar/:id/editar" element={<ProtectedRoute permission="dashboard.view"><WorkOrderFormPage orderKind="ptar" /></ProtectedRoute>} />
+
         {/* --- Rutas de Cotizaciones --- */}
         <Route path="cotizaciones" element={<ProtectedRoute permission="quotes.view"><QuotesPage /></ProtectedRoute>} />
         <Route path="cotizaciones/nueva" element={<ProtectedRoute permission="dashboard.view"><QuoteFormPage /></ProtectedRoute>} />
@@ -109,6 +116,10 @@ export default function AppRoutes() {
             pantalla a quien de todas formas se la rechazaria. */}
         <Route path="post/ordenes/nueva" element={<ProtectedRoute permission={["dashboard.view", "work-orders.create"]}><WorkOrderFormPage flowType="post" /></ProtectedRoute>} />
         <Route path="post/ordenes/:id/editar" element={<ProtectedRoute permission="dashboard.view"><WorkOrderFormPage flowType="post" /></ProtectedRoute>} />
+        {/* OT PTAR, flujo Post (mismo criterio: el equipo se desarma sin cotizacion previa). */}
+        <Route path="post/ordenes-ptar" element={<ProtectedRoute permission="work-orders.view"><WorkOrdersPage flowType="post" orderKind="ptar" /></ProtectedRoute>} />
+        <Route path="post/ordenes-ptar/nueva" element={<ProtectedRoute permission={["dashboard.view", "work-orders.create"]}><WorkOrderFormPage flowType="post" orderKind="ptar" /></ProtectedRoute>} />
+        <Route path="post/ordenes-ptar/:id/editar" element={<ProtectedRoute permission="dashboard.view"><WorkOrderFormPage flowType="post" orderKind="ptar" /></ProtectedRoute>} />
         <Route path="post/cotizaciones" element={<ProtectedRoute permission="quotes.view"><QuotesPage flowType="post" /></ProtectedRoute>} />
         <Route path="post/cotizaciones/nueva" element={<ProtectedRoute permission="dashboard.view"><QuoteFormPage flowType="post" /></ProtectedRoute>} />
         <Route path="post/cotizaciones/:id/editar" element={<ProtectedRoute permission="dashboard.view"><QuoteFormPage flowType="post" /></ProtectedRoute>} />

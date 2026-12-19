@@ -29,6 +29,14 @@
 // pestaña "Precios" con los estimados (dos de torno —casi siempre hay que
 // llevarlo a dos tornos distintos—, repuestos y mano de obra) — la cotización
 // real se arma después, cuando ya se sabe qué se encontró.
+//
+// TIPO de orden (prop orderKind="motor"/"ptar", ver rutas /ordenes-ptar en
+// AppRoutes.jsx): una OT PTAR es el mismo formulario/tabla (misma columna
+// work_orders, mismo flujo Pre/Post, numeracion propia con prefijo "PTAR-",
+// ver numberingService.js) pero sin las secciones exclusivas de reparacion de
+// motores (Físico, Componentes, Tornillos, Mediciones electricas) y con
+// "Extracción de lodo" en la pestaña Datos Generales en vez de "Físico" (ver
+// GeneralTab en TalonarioSections.jsx).
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { workOrdersApi } from '../../api/workOrdersApi.js';
@@ -73,7 +81,9 @@ const LABOR_ARTICLE_TYPE_ID = 4; // catalogo "Mano de Obra" (ver 023_labor_catal
 
 // Las pestañas siguen el orden del checklist (y del talonario). "Precios" solo
 // aplica al flujo Post (ver comentario del encabezado del archivo), asi que se
-// agrega aparte segun el flujo de la orden cargada/elegida.
+// agrega aparte segun el flujo de la orden cargada/elegida. Las 4 pestañas
+// exclusivas de motores (Med. de ingreso/Componentes/Tornillos/Med. de
+// entrega) se quitan para una OT PTAR (ver comentario del encabezado).
 const TABS = [
   { id:'general', label:'Datos Generales' },
   { id:'medicion_ingreso', label:'Med. de ingreso' },
@@ -83,6 +93,7 @@ const TABS = [
   { id:'medicion_entrega', label:'Med. de entrega' },
   { id:'cierre', label:'Cierre' },
 ];
+const MOTOR_ONLY_TAB_IDS = ['medicion_ingreso', 'componentes', 'tornillos', 'medicion_entrega'];
 const PRECIOS_TAB = { id:'precios', label:'Precios' };
 
 const SaveIcon = () => (
@@ -102,7 +113,7 @@ const ViewPdfIcon = () => (
   </svg>
 );
 
-export default function WorkOrderFormPage({ flowType = 'pre' }) {
+export default function WorkOrderFormPage({ flowType = 'pre', orderKind = 'motor' }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -143,13 +154,14 @@ export default function WorkOrderFormPage({ flowType = 'pre' }) {
     supervisor_aeg_receive:'', supervisor_aeg_deliver:'', supervisor_client_deliver:'', supervisor_client_receive:'',
     shipping:'', whatsapp_number:'',
     total:'', quote_id:null, quote_equipment_index:null,
-    flow_type: flowType, torno_price:'', torno_price_2:'', parts_price:'', labor_article_id:null, labor_price:'',
+    flow_type: flowType, order_kind: orderKind, torno_price:'', torno_price_2:'', parts_price:'', labor_article_id:null, labor_price:'',
   });
   const [items, setItems] = useState(DEFAULT_ITEMS.map(n => ({ name:n, quantity:1, has_item:false })));
-  // La ruta ya manda al flujo correcto (/ordenes vs /post/ordenes), pero en
-  // modo edicion se respeta el flow_type real de la orden cargada, no el de
-  // la ruta con la que se llego -- por si alguna vez difieren.
-  const ordersBasePath = (form.flow_type === 'post') ? '/post/ordenes' : '/ordenes';
+  // La ruta ya manda al flujo/tipo correcto (/ordenes vs /post/ordenes vs
+  // /ordenes-ptar vs /post/ordenes-ptar), pero en modo edicion se respeta el
+  // flow_type/order_kind reales de la orden cargada, no los de la ruta con la
+  // que se llego -- por si alguna vez difieren.
+  const ordersBasePath = (form.flow_type === 'post' ? '/post' : '') + (form.order_kind === 'ptar' ? '/ordenes-ptar' : '/ordenes');
 
   // Prellena el formulario con los datos de un equipo de la cotizacion de origen. Guarda ademas
   // CUAL equipo es (quote_equipment_index): la factura de la orden lleva solo sus lineas.
@@ -279,7 +291,8 @@ export default function WorkOrderFormPage({ flowType = 'pre' }) {
   const statusColor = STATUS_COLORS[form.status] || '#1D9E75';
   const statusLabel = STATUS_OPTIONS.find(s => s.value === form.status)?.label || 'Recibido';
   const gridCols = isMobile ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)';
-  const tabs = form.flow_type === 'post' ? [...TABS, PRECIOS_TAB] : TABS;
+  const baseTabs = form.order_kind === 'ptar' ? TABS.filter(t => !MOTOR_ONLY_TAB_IDS.includes(t.id)) : TABS;
+  const tabs = form.flow_type === 'post' ? [...baseTabs, PRECIOS_TAB] : baseTabs;
 
   // Lo que el sistema necesita y NO esta en el papel: va arriba de la primera pestaña.
   const extras = (
@@ -361,7 +374,7 @@ export default function WorkOrderFormPage({ flowType = 'pre' }) {
             <button onClick={() => navigate(ordersBasePath)} style={{ background:C.dark, border:'1px solid '+C.border, color:C.muted, padding:'9px 14px', borderRadius:6, cursor:'pointer', fontSize:12 }}>
               ← Volver
             </button>
-            <span style={{ fontSize:isMobile?13:15, fontWeight:700, color:C.text }}>{isEdit ? 'Editar Orden' : 'Nueva Orden de Trabajo'}</span>
+            <span style={{ fontSize:isMobile?13:15, fontWeight:700, color:C.text }}>{isEdit ? 'Editar Orden' : (form.order_kind === 'ptar' ? 'Nueva Orden de Trabajo PTAR' : 'Nueva Orden de Trabajo')}</span>
             <OrderNumberStamp value={form.number ?? ''} onChange={(v) => set('number', v)} />
             <span style={{ background:statusColor+'22', border:'1px solid '+statusColor+'44', color:statusColor, padding:'3px 10px', borderRadius:4, fontSize:11, fontWeight:700, display:'flex', alignItems:'center', gap:5 }}>
               <span style={{ width:6, height:6, background:statusColor, borderRadius:'50%', display:'inline-block' }}></span>
@@ -415,7 +428,7 @@ export default function WorkOrderFormPage({ flowType = 'pre' }) {
 
         {activeTab === 'general' && (
           <GeneralTab
-            form={form} set={set} setForm={setForm} isMobile={isMobile} extras={extras}
+            form={form} set={set} setForm={setForm} isMobile={isMobile} extras={extras} orderKind={form.order_kind}
             clientPicker={
               <ClientPicker
                 clients={clients}

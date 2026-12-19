@@ -2,7 +2,7 @@ import {
   LayoutDashboard, Package, Tags, Warehouse, Users, ShieldCheck, KeyRound,
   Contact, UserCog, Award, ClipboardList, Wrench, Calendar, FileText, Settings,
   Briefcase, Boxes, HeartHandshake, SlidersHorizontal, Cog, ListChecks, Camera, BellRing,
-  Receipt, Layers, Search, Truck, Hash,
+  Receipt, Layers, Search, Truck, Hash, Droplets,
 } from 'lucide-react';
 
 /**
@@ -42,6 +42,7 @@ export const NAV = [
         items: [
           { to: '/cotizaciones',  label: 'Cotizaciones',        icon: FileText,      permission: 'quotes.view' },
           { to: '/ordenes',       label: 'Ordenes de Trabajo',  icon: ClipboardList, permission: 'work-orders.view' },
+          { to: '/ordenes-ptar',  label: 'Ordenes de Trabajo PTAR', icon: Droplets,  permission: 'work-orders.view' },
           { to: '/reportes',      label: 'Reportes de Trabajo', icon: Camera,        permission: 'work-reports.view' },
         ],
       },
@@ -52,6 +53,7 @@ export const NAV = [
         type: 'group', label: 'Post', icon: Search,
         items: [
           { to: '/post/ordenes',      label: 'Ordenes de Trabajo',  icon: ClipboardList, permission: 'work-orders.view' },
+          { to: '/post/ordenes-ptar', label: 'Ordenes de Trabajo PTAR', icon: Droplets,  permission: 'work-orders.view' },
           { to: '/post/reportes',     label: 'Reportes de Trabajo', icon: Camera,        permission: 'work-reports.view' },
           { to: '/post/cotizaciones', label: 'Cotizaciones',        icon: FileText,      permission: 'quotes.view' },
         ],

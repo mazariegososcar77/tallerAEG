@@ -115,7 +115,7 @@ const Txt = ({ form, set, name, upper = true, type = 'text', ...rest }) => (
 // (opcional): si viene, reemplaza el campo "Proyecto" de texto libre por el selector
 // de sub-proyecto del cliente (ver ProjectPicker.jsx) -- solo la Orden de Trabajo lo
 // usa hoy; la Orden de Servicio sigue con el texto libre de siempre.
-export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker, projectPicker }) {
+export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker, projectPicker, orderKind = 'motor' }) {
   const tablet = useIsTablet();
   const grid = (m, cols, mobileCols) => gridBase(m, tablet, cols, mobileCols);
   const toggleIn = (key, value) => setForm((f) => {
@@ -167,39 +167,47 @@ export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker,
           <div style={sub}>Tipo de equipo</div>
           <EquipmentTypeChecks values={et.subtypes} onToggle={(v) => toggleEt('subtypes', v)} isMobile={isMobile} />
 
-          <div style={sub}>Físico</div>
-          <CheckGroup options={PHYSICAL_CHECKS} values={form.physical_parts} onToggle={(v) => toggleIn('physical_parts', v)} cols={4} isMobile={isMobile} />
-          <div style={{ ...grid(isMobile, 5, 2), marginTop: 10 }}>
-            <Field label="Cojinete 1 No."><Txt form={form} set={set} name="bearings_count" upper={false} /></Field>
-            <Field label="Medida 1 (mm)"><Txt form={form} set={set} name="bearings_mm" upper={false} /></Field>
-            <Field label="Cojinete 2 No."><Txt form={form} set={set} name="bearings_count_2" upper={false} /></Field>
-            <Field label="Medida 2 (mm)"><Txt form={form} set={set} name="bearings_mm_2" upper={false} /></Field>
-            <Field label="Retenedores No.">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <input value={ret1} onChange={(e) => setRet(e.target.value, ret2)} style={inp} />
-                <span style={{ color: C.muted }}>/</span>
-                <input value={ret2} onChange={(e) => setRet(ret1, e.target.value)} style={inp} />
+          {orderKind === 'ptar' && (
+            <>
+              <div style={sub}>Extracción de lodo</div>
+              <div style={{ maxWidth: isMobile ? '100%' : 420 }}>
+                <CheckGroup options={LODO_CHECKS} values={workTypes} onToggle={toggleWork} cols={2} isMobile={isMobile} mobileCols={2} />
               </div>
-            </Field>
-          </div>
-          <div style={grid(isMobile, 4, 2)}>
-            <div style={{ gridColumn: isMobile ? 'span 2' : 'span 2' }}><Field label="Torno"><Txt form={form} set={set} name="lathe_note" /></Field></div>
-            <Field label="Tapa delantera (mm)"><Txt form={form} set={set} name="front_cover_mm" upper={false} /></Field>
-            <Field label="Tapa trasera (mm)"><Txt form={form} set={set} name="rear_cover_mm" upper={false} /></Field>
-          </div>
-          <div style={grid(isMobile, 2, 2)}>
-            <Field label="Rectificar eje (mm)"><Txt form={form} set={set} name="shaft_rectify_mm" upper={false} /></Field>
-            <Field label="Camisa sello (mm)"><Txt form={form} set={set} name="seal_liner_mm" upper={false} /></Field>
-          </div>
-          <div style={grid(isMobile, 4, 2)}>
-            <Field label="Perforación ventilador (mm)"><Txt form={form} set={set} name="fan_hole_mm" upper={false} /></Field>
-            <div style={{ gridColumn: 'span 2' }}><Field label="Otros"><Txt form={form} set={set} name="physical_other" /></Field></div>
-          </div>
+            </>
+          )}
 
-          <div style={sub}>Extracción de lodo</div>
-          <div style={{ maxWidth: isMobile ? '100%' : 420 }}>
-            <CheckGroup options={LODO_CHECKS} values={workTypes} onToggle={toggleWork} cols={2} isMobile={isMobile} mobileCols={2} />
-          </div>
+          {orderKind === 'motor' && (
+            <>
+              <div style={sub}>Físico</div>
+              <CheckGroup options={PHYSICAL_CHECKS} values={form.physical_parts} onToggle={(v) => toggleIn('physical_parts', v)} cols={4} isMobile={isMobile} />
+              <div style={{ ...grid(isMobile, 5, 2), marginTop: 10 }}>
+                <Field label="Cojinete 1 No."><Txt form={form} set={set} name="bearings_count" upper={false} /></Field>
+                <Field label="Medida 1 (mm)"><Txt form={form} set={set} name="bearings_mm" upper={false} /></Field>
+                <Field label="Cojinete 2 No."><Txt form={form} set={set} name="bearings_count_2" upper={false} /></Field>
+                <Field label="Medida 2 (mm)"><Txt form={form} set={set} name="bearings_mm_2" upper={false} /></Field>
+                <Field label="Retenedores No.">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <input value={ret1} onChange={(e) => setRet(e.target.value, ret2)} style={inp} />
+                    <span style={{ color: C.muted }}>/</span>
+                    <input value={ret2} onChange={(e) => setRet(ret1, e.target.value)} style={inp} />
+                  </div>
+                </Field>
+              </div>
+              <div style={grid(isMobile, 4, 2)}>
+                <div style={{ gridColumn: isMobile ? 'span 2' : 'span 2' }}><Field label="Torno"><Txt form={form} set={set} name="lathe_note" /></Field></div>
+                <Field label="Tapa delantera (mm)"><Txt form={form} set={set} name="front_cover_mm" upper={false} /></Field>
+                <Field label="Tapa trasera (mm)"><Txt form={form} set={set} name="rear_cover_mm" upper={false} /></Field>
+              </div>
+              <div style={grid(isMobile, 2, 2)}>
+                <Field label="Rectificar eje (mm)"><Txt form={form} set={set} name="shaft_rectify_mm" upper={false} /></Field>
+                <Field label="Camisa sello (mm)"><Txt form={form} set={set} name="seal_liner_mm" upper={false} /></Field>
+              </div>
+              <div style={grid(isMobile, 4, 2)}>
+                <Field label="Perforación ventilador (mm)"><Txt form={form} set={set} name="fan_hole_mm" upper={false} /></Field>
+                <div style={{ gridColumn: 'span 2' }}><Field label="Otros"><Txt form={form} set={set} name="physical_other" /></Field></div>
+              </div>
+            </>
+          )}
 
           <div style={sub}>Datos del equipo</div>
           <div style={grid(isMobile, 6, 3)}>
