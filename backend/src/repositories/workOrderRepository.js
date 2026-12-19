@@ -6,7 +6,7 @@ import { pickColumns } from '../lib/tableColumns.js';
 
 // Campos que se guardan como JSON (checkboxes multiples y tablas de filas fijas del
 // talonario) en vez de columnas rigidas — ver 029_work_orders_paper_form.sql.
-const JSON_FIELDS = ['work_types', 'equipment_type', 'physical_parts', 'screws', 'measurement_intake', 'measurement_delivery'];
+const JSON_FIELDS = ['work_types', 'equipment_type', 'physical_parts', 'screws', 'measurement_intake', 'measurement_delivery', 'lodo_items'];
 
 // Convierte de vuelta a objeto/arreglo usable los campos JSON que MySQL devuelve como texto.
 function parseJsonFields(row) {

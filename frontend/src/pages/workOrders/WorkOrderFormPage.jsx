@@ -64,7 +64,7 @@ import {
   GeneralTab, MeasurementTab, ComponentsTab, ScrewsTab, ObservationsTab, ClosingFields,
 } from '../../components/workOrders/TalonarioSections.jsx';
 import {
-  DEFAULT_ITEMS, emptyScrews, emptyEquipmentType, emptyMeasurementIntake, emptyMeasurementDelivery,
+  DEFAULT_ITEMS, emptyScrews, emptyLodoItems, emptyEquipmentType, emptyMeasurementIntake, emptyMeasurementDelivery,
   normalizeEquipmentType, normalizeMeasurement, deriveEquipmentName, deriveWorkType,
 } from '../../lib/workOrderTalonario.js';
 
@@ -154,7 +154,7 @@ export default function WorkOrderFormPage({ flowType = 'pre', orderKind = 'motor
     supervisor_aeg_receive:'', supervisor_aeg_deliver:'', supervisor_client_deliver:'', supervisor_client_receive:'',
     shipping:'', whatsapp_number:'',
     total:'', quote_id:null, quote_equipment_index:null,
-    flow_type: flowType, order_kind: orderKind, sludge_trucks_count:'', oxygen_measurement:'', sludge_measurement:'', torno_price:'', torno_price_2:'', parts_price:'', labor_article_id:null, labor_price:'',
+    flow_type: flowType, order_kind: orderKind, lodo_items: emptyLodoItems(), sludge_trucks_count:'', oxygen_measurement:'', sludge_measurement:'', torno_price:'', torno_price_2:'', parts_price:'', labor_article_id:null, labor_price:'',
   });
   const [items, setItems] = useState(DEFAULT_ITEMS.map(n => ({ name:n, quantity:1, has_item:false })));
   // La ruta ya manda al flujo/tipo correcto (/ordenes vs /post/ordenes vs

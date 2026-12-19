@@ -16,14 +16,18 @@ export const WORK_CHECKS = [
   { value: 'mantenimiento', label: 'Mantenimiento' },
   { value: 'extraccion_humedad', label: 'Extracción de humedad' },
 ];
-export const LODO_CHECKS = [
-  { value: 'extraccion_lodo_8m3', label: '8 mts³' },
-  { value: 'extraccion_lodo_12m3', label: '12 mts³' },
-  { value: 'limpieza_manual', label: 'Limpieza manual' },
-  { value: 'camion_vactor', label: 'Camión Vactor' },
-  { value: 'tonel_cloro', label: 'Tonel de cloro' },
-  { value: 'pastillas_cloro', label: 'Pastillas de cloro' },
+// Extraccion de lodo: cada renglon lleva una CANTIDAD (no una casilla de si/no),
+// se guarda aparte en work_orders.lodo_items (JSON [{key, quantity}], ver 065_*.sql).
+export const LODO_ROWS = [
+  { key: 'extraccion_lodo_8m3', label: 'Extracción de lodo 8 mts³' },
+  { key: 'extraccion_lodo_12m3', label: 'Extracción de lodo 12 mts³' },
+  { key: 'limpieza_manual', label: 'Limpieza manual' },
+  { key: 'camion_vactor', label: 'Camión Vactor' },
+  { key: 'tonel_cloro', label: 'Tonel de cloro' },
+  { key: 'pastillas_cloro', label: 'Pastillas de cloro' },
+  { key: 'caneca_bacterias', label: 'Canecas de bacterias' },
 ];
+export const emptyLodoItems = () => LODO_ROWS.map((r) => ({ key: r.key, quantity: '' }));
 
 // Tipo de equipo (casillas), en el orden del papel.
 export const EQUIPMENT_CHECKS = [

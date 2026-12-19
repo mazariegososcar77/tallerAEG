@@ -6,7 +6,7 @@ import { withUppercase } from '../../lib/text.js';
 import { useEquipmentTypes } from '../../hooks/useEquipmentTypes.js';
 import { useIsTablet } from '../../hooks/useIsMobile.js';
 import {
-  WORK_CHECKS, LODO_CHECKS, EQUIPMENT_CHECKS, AIREADOR_SIZES, PHYSICAL_CHECKS, PUMP_SEAL_TYPES,
+  WORK_CHECKS, LODO_ROWS, emptyLodoItems, EQUIPMENT_CHECKS, AIREADOR_SIZES, PHYSICAL_CHECKS, PUMP_SEAL_TYPES,
   SCREW_ROWS, VOLTAGES, normalizeEquipmentType,
 } from '../../lib/workOrderTalonario.js';
 
@@ -136,6 +136,11 @@ export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker,
   const setRet = (a, b) => set('retainers_count', a || b ? `${a}/${b}` : '');
   const workTypes = form.work_types || [];
   const toggleWork = (v) => toggleIn('work_types', v);
+  const lodoItems = (form.lodo_items && form.lodo_items.length) ? form.lodo_items : emptyLodoItems();
+  const setLodoQty = (key, quantity) => setForm((f) => {
+    const items = (f.lodo_items && f.lodo_items.length) ? f.lodo_items : emptyLodoItems();
+    return { ...f, lodo_items: items.map((it) => (it.key === key ? { ...it, quantity } : it)) };
+  });
 
   return (
     <>
@@ -187,8 +192,17 @@ export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker,
           {orderKind !== 'motor' && (
             <>
               <div style={sub}>Extracción de lodo</div>
-              <div style={{ maxWidth: isMobile ? '100%' : 620 }}>
-                <CheckGroup options={LODO_CHECKS} values={workTypes} onToggle={toggleWork} cols={3} isMobile={isMobile} mobileCols={2} />
+              <div style={{ maxWidth: isMobile ? '100%' : 420 }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}><span style={lbl}>Cantidad</span></div>
+                {LODO_ROWS.map((r) => {
+                  const row = lodoItems.find((x) => x.key === r.key) || {};
+                  return (
+                    <div key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                      <span style={{ flex: 1, fontSize: 12, color: C.text }}>{r.label}</span>
+                      <input value={row.quantity || ''} onChange={(e) => setLodoQty(r.key, e.target.value)} style={{ ...inp, width: 80 }} />
+                    </div>
+                  );
+                })}
               </div>
               <div style={{ ...grid(isMobile, 3, 2), marginTop: 10, maxWidth: isMobile ? '100%' : 520 }}>
                 <Field label="No. de camiones"><Txt form={form} set={set} name="sludge_trucks_count" upper={false} /></Field>
