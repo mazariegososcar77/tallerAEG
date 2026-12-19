@@ -344,9 +344,10 @@ export default function WorkOrderFormPage({ flowType = 'pre' }) {
   return (
     <div className="-m-4 min-h-app sm:-m-6" style={{ background:C.bg, padding:0 }}>
 
-      {/* En móvil, todo este bloque (datos generales + botones) queda fijo arriba al
-          hacer scroll -- antes solo la barra de botones era sticky, así que el número
-          de orden y el estado se perdían de vista en cuanto se bajaba en la pantalla. */}
+      {/* En móvil, todo este bloque (datos generales + botones + pestañas) queda fijo
+          arriba al hacer scroll -- antes solo la barra de botones era sticky, así que
+          el número de orden, el estado y las pestañas se perdían de vista en cuanto se
+          bajaba en la pantalla. */}
       <div style={isMobile ? { position:'sticky', top:0, zIndex:100 } : undefined}>
 
         {/* Topbar: numero de orden y estado ("datos generales") */}
@@ -389,20 +390,20 @@ export default function WorkOrderFormPage({ flowType = 'pre' }) {
             </div>
           </div>
         )}
-      </div>
 
-      {/* Pestañas: son demasiados campos (todo el talonario) para una sola pantalla larga */}
-      <div style={{ display:'flex', gap:6, overflowX:'auto', padding: isMobile ? '10px 12px' : '10px 20px', background:C.card, borderBottom:'1px solid '+C.border }}>
-        {TABS.map(t => (
-          <button key={t.id} onClick={() => setActiveTab(t.id)}
-            style={{
-              whiteSpace:'nowrap', padding:'8px 14px', borderRadius:8, border:'1px solid '+(activeTab===t.id ? C.orange : C.border),
-              background: activeTab===t.id ? C.orange+'18' : C.dark, color: activeTab===t.id ? C.orange : C.muted,
-              fontSize:12, fontWeight:700, cursor:'pointer',
-            }}>
-            {t.label}
-          </button>
-        ))}
+        {/* Pestañas: son demasiados campos (todo el talonario) para una sola pantalla larga */}
+        <div style={{ display:'flex', gap:6, overflowX:'auto', padding: isMobile ? '10px 12px' : '10px 20px', background:C.card, borderBottom:'1px solid '+C.border }}>
+          {TABS.map(t => (
+            <button key={t.id} onClick={() => setActiveTab(t.id)}
+              style={{
+                whiteSpace:'nowrap', padding:'8px 14px', borderRadius:8, border:'1px solid '+(activeTab===t.id ? C.orange : C.border),
+                background: activeTab===t.id ? C.orange+'18' : C.dark, color: activeTab===t.id ? C.orange : C.muted,
+                fontSize:12, fontWeight:700, cursor:'pointer',
+              }}>
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div style={{ padding: isMobile ? '12px' : '16px 20px', maxWidth:960, margin:'0 auto' }}>
