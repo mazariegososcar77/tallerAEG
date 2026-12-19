@@ -24,6 +24,13 @@ import Spinner from './Spinner.jsx';
  * El PDF se pide al servidor con el token de la sesion y se muestra desde la
  * memoria del navegador (nunca queda en disco salvo que el usuario descargue).
  */
+// Blob URLs no "viajan" bien a una pestaña nueva en Chrome/Android: al abrir el blob del
+// PDF con window.open ahi no lo reconoce (lo trata como un archivo sin nombre ni
+// extension) y muestra su propia pantalla generica de descarga con un boton "Abrir" que
+// no lleva a ningun lado -- mismo blob que en Safari/iOS sí se previsualiza sin problema.
+// Por eso el escape de abajo usa un camino distinto segun el sistema.
+const esIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+
 export default function PdfViewerModal({ open, onClose, url, fileName = 'documento.pdf', title = 'Vista previa del PDF', floatingAction }) {
   const isMobile = useIsMobile();
   const [blob, setBlob] = useState(null);
@@ -92,12 +99,21 @@ export default function PdfViewerModal({ open, onClose, url, fileName = 'documen
             >
               <Download size={18} />
             </button>
-            {/* Escape para celulares cuyo navegador no puede dibujar PDF dentro
-                de la app: ahi si se abre con el visor del propio dispositivo. */}
+            {/* Escape para celulares cuyo navegador no puede dibujar PDF dentro de la
+                app: en iOS, Safari si abre el blob en una pestaña nueva y lo
+                previsualiza bien. En Android, Chrome no reconoce ese mismo blob en una
+                pestaña nueva (sale una pantalla generica de "Abrir" que no hace nada) --
+                ahi en vez de eso se descarga el archivo con su nombre real, para que
+                Android lo reconozca como PDF y se pueda abrir desde la notificacion de
+                descarga. */}
             {isMobile && (
               <button
                 type="button"
-                onClick={() => blobUrl && window.open(blobUrl, '_blank')}
+                onClick={() => {
+                  if (!blobUrl) return;
+                  if (esIOS()) window.open(blobUrl, '_blank');
+                  else saveBlob(blob, fileName);
+                }}
                 disabled={!blobUrl}
                 className={iconBtn}
                 title="Abrir con el visor del dispositivo"
