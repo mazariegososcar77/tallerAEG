@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { X, Download, ExternalLink, AlertTriangle, FileText } from 'lucide-react';
+import { X, Download, ExternalLink, AlertTriangle } from 'lucide-react';
 import { fetchPdfBlob, saveBlob } from '../../lib/pdf.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import Spinner from './Spinner.jsx';
+import PdfCanvasViewer from './PdfCanvasViewer.jsx';
 
 /**
  * Visor de PDF dentro de la misma aplicacion: en vez de abrir el PDF en otra
@@ -76,13 +77,6 @@ export default function PdfViewerModal({ open, onClose, url, fileName = 'documen
 
   if (!open) return null;
 
-  // Android (y cualquier movil que no sea iOS) no trae un visor de PDF que se pueda
-  // embeber en un <iframe> -- a diferencia de escritorio e iOS, ahi el iframe no
-  // dibuja nada: muestra su propia tarjeta generica con el nombre del blob y un
-  // boton "Abrir" que no hace nada. Asi que en vez de intentar el iframe y que se
-  // vea roto, directamente se muestra el mensaje con el boton de abrir/descargar.
-  const puedeEmbeberPdf = !isMobile || esIOS();
-
   const abrirEnDispositivo = () => {
     if (!blobUrl) return;
     if (esIOS()) window.open(blobUrl, '_blank');
@@ -112,9 +106,9 @@ export default function PdfViewerModal({ open, onClose, url, fileName = 'documen
             >
               <Download size={18} />
             </button>
-            {/* En Android ya se muestra el boton grande de "Abrir PDF" en el cuerpo (ver
-                abajo); este de aca queda solo para iOS, como atajo en el encabezado. */}
-            {isMobile && puedeEmbeberPdf && (
+            {/* Escape para quien prefiera el visor nativo del dispositivo (imprimir,
+                compartir, etc.) en vez de la vista previa de aqui abajo. */}
+            {isMobile && (
               <button
                 type="button"
                 onClick={abrirEnDispositivo}
@@ -145,25 +139,11 @@ export default function PdfViewerModal({ open, onClose, url, fileName = 'documen
               <Spinner size={28} />
               <p className="text-xs">Generando PDF...</p>
             </div>
-          ) : !puedeEmbeberPdf ? (
-            <div className="flex flex-col items-center gap-3 p-6 text-center">
-              <FileText size={36} className="text-muted" />
-              <p className="text-sm font-medium text-content">Este navegador no puede mostrar el PDF aquí.</p>
-              <p className="text-xs text-muted">Abrelo para verlo.</p>
-              <button
-                type="button"
-                onClick={abrirEnDispositivo}
-                className="flex items-center gap-2 rounded-md bg-orange-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600"
-              >
-                <Download size={16} /> Abrir PDF
-              </button>
-            </div>
           ) : (
-            <iframe
-              src={`${blobUrl}#view=FitH`}
-              title={title}
-              className="h-full w-full border-0 bg-white"
-            />
+            // Se dibuja pagina por pagina en <canvas> con pdf.js en vez de un <iframe>:
+            // asi se ve igual en cualquier navegador, incluido Android (que no trae un
+            // visor de PDF que se pueda embeber en un iframe).
+            <PdfCanvasViewer blob={blob} />
           )}
           {floatingAction && blobUrl && !error && (
             <button
