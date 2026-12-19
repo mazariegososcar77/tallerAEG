@@ -488,9 +488,12 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
   y += 6;
 
   // ── TRABAJO A REALIZAR (+ aireadores, turbina y tipo de equipo) ──
+  const isPtar = order.order_kind === 'ptar';
   sectionHeader('TRABAJO A REALIZAR', NARANJA);
   const workTypes = Array.isArray(order.work_types) ? order.work_types : [];
-  threeColList(marcados(TALONARIO_WORK, workTypes));
+  // Rebobinado/cambio de conexion/calculo de voltaje/extraccion de humedad son tareas de
+  // reparacion de motor electrico: no aplican a una OT PTAR (bombas/extraccion de lodo).
+  if (!isPtar) threeColList(marcados(TALONARIO_WORK, workTypes));
   const eq = etiquetasEquipo(order.equipment_type, tiposEquipo);
   if (eq.aireadores.length) fila(['Aireadores:', eq.aireadores.join(', ')], null, 75);
   fila(['Turbina Kw:', eq.turbinaKw], ['Turbina Hp:', eq.turbinaHp], 75, 75);
@@ -511,7 +514,6 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
   }
 
   // ── FISICO / TORNO (solo OT Motores: una OT PTAR no desarma motores) ──
-  const isPtar = order.order_kind === 'ptar';
   if (!isPtar) {
     sectionHeader('FÍSICO / TORNO', NARANJA);
     const physicalParts = Array.isArray(order.physical_parts) ? order.physical_parts : [];
