@@ -469,10 +469,17 @@ export async function getShareLink(id) {
 // el reporte a partir del token y reutiliza exactamente la misma funcion
 // setSignature de siempre (mismas reglas: si el reporte ya esta finalizado,
 // queda bloqueado igual que para un usuario con sesion sin permiso de forzar
-// edicion).
+// edicion). A diferencia de setSignature (que SI permite reemplazar la firma
+// a quien tiene sesion, por si hay que corregirla), aqui se bloquea en cuanto
+// ya existe una firma: el enlace se comparte por WhatsApp y lo puede abrir
+// mas de una persona -- "se quema" en cuanto alguien firma, para que un
+// segundo que lo abra despues no pueda sobreescribir la firma ya guardada.
 export async function setPublicClientSignature(token, name, file, objectPath = null) {
   const report = await workReportRepository.findByPublicToken(token);
   if (!report) throw new ApiError(404, 'Enlace invalido o vencido');
+  if (report.client_signature_url) {
+    throw new ApiError(409, 'Este reporte ya fue firmado por otra persona');
+  }
   return setSignature(report.id, 'client', name, file, false, objectPath);
 }
 
