@@ -409,7 +409,8 @@ const ESTADOS_ORDEN_TRABAJO = {
 // `tiposEquipo`: mapa codigo -> nombre de los tipos de equipo del catalogo (los creados desde
 // Configuracion no estan en la lista fija de aqui abajo).
 export function generarOrdenTrabajoPDF(order, settings, tiposEquipo = {}) {
-  return armarTalonarioPDF(order, settings, { titulo: 'ORDEN DE TRABAJO', pie: 'Orden de Trabajo', tiposEquipo });
+  const titulo = order.order_kind === 'ptar' ? 'ORDEN DE TRABAJO - PTAR' : 'ORDEN DE TRABAJO';
+  return armarTalonarioPDF(order, settings, { titulo, pie: 'Orden de Trabajo', tiposEquipo });
 }
 
 export function generarOrdenServicioPDF(order, settings, locales = null, tiposEquipo = {}) {
@@ -501,20 +502,29 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
   }
   y += 6;
 
-  // ── FISICO / TORNO ───────────────────────────────────────
-  sectionHeader('FÍSICO / TORNO', NARANJA);
-  const physicalParts = Array.isArray(order.physical_parts) ? order.physical_parts : [];
-  threeColList(physicalParts.map((p) => PHYSICAL_PART_LABELS[p] || p));
-  fila(['Cojinete 1 No.:', order.bearings_count], ['Medida 1 (mm):', order.bearings_mm], 90, 100);
-  fila(['Cojinete 2 No.:', order.bearings_count_2], ['Medida 2 (mm):', order.bearings_mm_2], 90, 100);
-  fila(['Retenedores No.:', order.retainers_count], null, 100);
-  fila(['Torno:', order.lathe_note], ['Rectificar eje (mm):', order.shaft_rectify_mm], 45, 115);
-  fila(['Tapa delantera (mm):', order.front_cover_mm], ['Tapa trasera (mm):', order.rear_cover_mm], 115, 105);
-  fila(['Camisa sello (mm):', order.seal_liner_mm], ['Perforación ventilador (mm):', order.fan_hole_mm], 105, 145);
-  fila(['Otros:', order.physical_other], null, 45);
+  // ── EXTRACCIÓN DE LODO (solo OT PTAR; una OT Motores no la usa) ──
   const lodo = marcados(TALONARIO_LODO, workTypes);
-  if (lodo.length) { y += 4; threeColList(lodo); }
-  y += 6;
+  if (lodo.length) {
+    sectionHeader('EXTRACCIÓN DE LODO', NARANJA);
+    threeColList(lodo);
+    y += 6;
+  }
+
+  // ── FISICO / TORNO (solo OT Motores: una OT PTAR no desarma motores) ──
+  const isPtar = order.order_kind === 'ptar';
+  if (!isPtar) {
+    sectionHeader('FÍSICO / TORNO', NARANJA);
+    const physicalParts = Array.isArray(order.physical_parts) ? order.physical_parts : [];
+    threeColList(physicalParts.map((p) => PHYSICAL_PART_LABELS[p] || p));
+    fila(['Cojinete 1 No.:', order.bearings_count], ['Medida 1 (mm):', order.bearings_mm], 90, 100);
+    fila(['Cojinete 2 No.:', order.bearings_count_2], ['Medida 2 (mm):', order.bearings_mm_2], 90, 100);
+    fila(['Retenedores No.:', order.retainers_count], null, 100);
+    fila(['Torno:', order.lathe_note], ['Rectificar eje (mm):', order.shaft_rectify_mm], 45, 115);
+    fila(['Tapa delantera (mm):', order.front_cover_mm], ['Tapa trasera (mm):', order.rear_cover_mm], 115, 105);
+    fila(['Camisa sello (mm):', order.seal_liner_mm], ['Perforación ventilador (mm):', order.fan_hole_mm], 105, 145);
+    fila(['Otros:', order.physical_other], null, 45);
+    y += 6;
+  }
 
   // ── DATOS DEL EQUIPO ──────────────────────────────────────
   sectionHeader('DATOS DEL EQUIPO');
@@ -576,32 +586,36 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
     }
     y += 6;
   };
-  drawMeasurementBlock('MEDICIÓN COMO INGRESA EQUIPO', order.measurement_intake, 'intake');
+  // Mediciones electricas, componentes recibidos y tornillos: solo OT Motores
+  // (ver nota de "FISICO / TORNO" arriba -- una OT PTAR no los usa).
+  if (!isPtar) {
+    drawMeasurementBlock('MEDICIÓN COMO INGRESA EQUIPO', order.measurement_intake, 'intake');
 
-  // ── COMPONENTES (partes del equipo recibidas) ─────────────
-  const partes = (order.items || []).filter(i => i.has_item);
-  if (partes.length > 0) {
-    sectionHeader('COMPONENTES RECIBIDOS');
-    threeColList(partes.map(p => p.name));
+    // ── COMPONENTES (partes del equipo recibidas) ─────────────
+    const partes = (order.items || []).filter(i => i.has_item);
+    if (partes.length > 0) {
+      sectionHeader('COMPONENTES RECIBIDOS');
+      threeColList(partes.map(p => p.name));
+      y += 6;
+    }
+
+    // ── TORNILLOS ────────────────────────────────────────────
+    sectionHeader('TORNILLOS');
+    const screws = Array.isArray(order.screws) ? order.screws : [];
+    doc.fontSize(8);
+    const scCols = Math.floor(CW / 2);
+    SCREW_ROWS.forEach(([part, label], idx) => {
+      const row = screws.find(s => s.part === part) || {};
+      const col = idx % 2;
+      const px = L + col * scCols;
+      if (col === 0) ensureSpace(13);
+      doc.fillColor(NEGRO).font('Helvetica-Bold').text(label + ':', px, y, { width: scCols - 60 });
+      doc.font('Helvetica').text(row.quantity || '-', px + scCols - 55, y, { width: 50 });
+      if (col === 1 || idx === SCREW_ROWS.length - 1) y += 13;
+    });
+    doc.fontSize(9);
     y += 6;
   }
-
-  // ── TORNILLOS ────────────────────────────────────────────
-  sectionHeader('TORNILLOS');
-  const screws = Array.isArray(order.screws) ? order.screws : [];
-  doc.fontSize(8);
-  const scCols = Math.floor(CW / 2);
-  SCREW_ROWS.forEach(([part, label], idx) => {
-    const row = screws.find(s => s.part === part) || {};
-    const col = idx % 2;
-    const px = L + col * scCols;
-    if (col === 0) ensureSpace(13);
-    doc.fillColor(NEGRO).font('Helvetica-Bold').text(label + ':', px, y, { width: scCols - 60 });
-    doc.font('Helvetica').text(row.quantity || '-', px + scCols - 55, y, { width: 50 });
-    if (col === 1 || idx === SCREW_ROWS.length - 1) y += 13;
-  });
-  doc.fontSize(9);
-  y += 6;
 
   // ── OBSERVACIONES ──────────────────────────────────────────
   sectionHeader('OBSERVACIONES', NARANJA);
@@ -615,7 +629,7 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
      .fillColor(NEGRO).font('Helvetica').text('No nos hacemos responsables por equipos recibidos después de 30 días', { width: CW });
   y += 18;
 
-  drawMeasurementBlock('MEDICIÓN COMO SE ENTREGA EQUIPO', order.measurement_delivery, 'delivery');
+  if (!isPtar) drawMeasurementBlock('MEDICIÓN COMO SE ENTREGA EQUIPO', order.measurement_delivery, 'delivery');
 
   // ── CIERRE ───────────────────────────────────────────────
   ensureSpace(firmas ? 300 : 215); // el cierre y las firmas van juntos: no dejar solo las lineas de firma en otra pagina

@@ -5,8 +5,10 @@
 // Trabajo fotográfico de esa orden con el icono de cámara.
 //
 // Esta misma pantalla se reusa para el flujo "Post" (prop flowType="post",
-// ver rutas /post/ordenes en AppRoutes.jsx): solo cambia qué órdenes se listan
-// (filtro por flow_type) y a qué rutas navegan los botones de crear/editar.
+// ver rutas /post/ordenes en AppRoutes.jsx) y para el tipo "OT PTAR" (prop
+// orderKind="ptar", rutas /ordenes-ptar): solo cambia qué órdenes se listan
+// (filtro por flow_type/order_kind) y a qué rutas navegan los botones de
+// crear/editar.
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { workOrdersApi } from '../../api/workOrdersApi.js';
@@ -33,9 +35,10 @@ const STATUS_LABELS = {
 };
 const STATUS_OPTIONS = Object.entries(STATUS_LABELS).map(([value, s]) => ({ value, label: s.label }));
 
-export default function WorkOrdersPage({ flowType = 'pre' }) {
+export default function WorkOrdersPage({ flowType = 'pre', orderKind = 'motor' }) {
   const isPost = flowType === 'post';
-  const basePath = isPost ? '/post/ordenes' : '/ordenes';
+  const isPtar = orderKind === 'ptar';
+  const basePath = (isPost ? '/post' : '') + (isPtar ? '/ordenes-ptar' : '/ordenes');
   const { hasPermission } = useAuth();
   const [orders, setOrders] = useState([]);
   const [search, setSearch] = useState('');
@@ -103,10 +106,10 @@ export default function WorkOrdersPage({ flowType = 'pre' }) {
     workOrdersApi.list().then(setOrders).finally(() => setLoading(false));
   }, []);
 
-  // Ordenes de este flujo (Pre/Post). Las creadas antes de que existiera este
-  // campo quedaron en 'pre' por default, asi que Pre sigue mostrando
-  // exactamente lo mismo que mostraba antes de este cambio.
-  const flowOrders = orders.filter(o => (o.flow_type || 'pre') === flowType);
+  // Ordenes de este flujo (Pre/Post) y tipo (Motor/PTAR). Las creadas antes de
+  // que existieran estos campos quedaron en 'pre'/'motor' por default, asi que
+  // Pre y Motor siguen mostrando exactamente lo mismo que mostraban antes.
+  const flowOrders = orders.filter(o => (o.flow_type || 'pre') === flowType && (o.order_kind || 'motor') === orderKind);
 
   // Ademas, filtra segun lo que el usuario busco (por numero, cliente o equipo).
   const filtered = flowOrders.filter(o =>
@@ -156,7 +159,7 @@ export default function WorkOrdersPage({ flowType = 'pre' }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <ClipboardList size={26} color="#f97316" />
           <div>
-            <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>Ordenes de Trabajo{isPost ? ' (Post)' : ''}</h1>
+            <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>{isPtar ? 'Ordenes de Trabajo PTAR' : 'Ordenes de Trabajo'}{isPost ? ' (Post)' : ''}</h1>
             <p style={{ fontSize: 13, color: 'var(--c-muted)', margin: 0 }}>{flowOrders.length} ordenes registradas</p>
           </div>
         </div>

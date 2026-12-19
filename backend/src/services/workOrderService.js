@@ -79,8 +79,11 @@ export async function create({ items, number: requestedNumber, ...data }, { limi
       throw new ApiError(403, 'Solo puedes crear una orden de trabajo del flujo Post, o del flujo Pre a partir de una cotización ya aprobada.');
     }
   }
+  if (!data.order_kind) data.order_kind = 'motor';
   // El numero se puede escribir a mano (el de la orden fisica del talonario); vacio = automatico.
-  const number = await numberingService.resolveNumber('work_order', requestedNumber, { findByNumber: workOrderRepository.findIdByNumber, label: 'una orden de trabajo' });
+  // OT PTAR tiene su propia serie/numeracion (ver 062_work_orders_ptar.sql).
+  const documentType = data.order_kind === 'ptar' ? 'work_order_ptar' : 'work_order';
+  const number = await numberingService.resolveNumber(documentType, requestedNumber, { findByNumber: workOrderRepository.findIdByNumber, label: 'una orden de trabajo' });
   if (data.total === '' || data.total === null || data.total === undefined) data.total = 0;
   if (data.kw === '') data.kw = null;
   if (data.rpm === '') data.rpm = null;

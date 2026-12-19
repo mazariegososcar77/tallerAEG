@@ -1,13 +1,14 @@
 /**
  * NUMERACION DE DOCUMENTOS.
  *
- * Centraliza el correlativo de los 5 documentos que llevan un numero propio
- * (cotizacion, orden de trabajo, orden de servicio, factura, reporte de
- * trabajo): antes cada uno calculaba su `MAX(number)+1` por su cuenta, sin
- * prefijo y sin forma de editarlo a mano. Ahora viven como una fila cada uno
- * en `document_series` (ver migracion 042), y este archivo es la fuente de
- * verdad de que tipos existen (`DOCUMENT_TYPES` de abajo) -- igual que
- * SETTINGS_SCHEMA lo es para system_settings.
+ * Centraliza el correlativo de los documentos que llevan un numero propio
+ * (cotizacion, orden de trabajo, orden de trabajo PTAR, orden de servicio,
+ * factura, reporte de trabajo): antes cada uno calculaba su `MAX(number)+1`
+ * por su cuenta, sin prefijo y sin forma de editarlo a mano. Ahora viven como
+ * una fila cada uno en `document_series` (ver migracion 042, y 062 para
+ * work_order_ptar), y este archivo es la fuente de verdad de que tipos
+ * existen (`DOCUMENT_TYPES` de abajo) -- igual que SETTINGS_SCHEMA lo es para
+ * system_settings.
  *
  * Los servicios de cada documento (quoteService, workOrderService, etc.) ya
  * no calculan su propio numero: piden `getNextNumber('quote')` aqui.
@@ -15,14 +16,17 @@
 import * as documentSeriesRepository from '../repositories/documentSeriesRepository.js';
 import { ApiError } from '../utils/ApiError.js';
 
-// Los 5 tipos de documento validos, con su nombre para mostrar en pantalla
-// (por si algun tipo no llegara a tener fila en la base todavia).
+// Los tipos de documento validos, con su nombre para mostrar en pantalla
+// (por si algun tipo no llegara a tener fila en la base todavia). work_order
+// y work_order_ptar son las dos "clases" de Orden de Trabajo (misma tabla,
+// mismos permisos, columna work_orders.order_kind) -- ver 062_work_orders_ptar.sql.
 export const DOCUMENT_TYPES = {
-  quote:         'Cotizaciones',
-  work_order:    'Ordenes de Trabajo',
-  service_order: 'Ordenes de Servicio',
-  invoice:       'Facturas',
-  work_report:   'Reportes de Trabajo',
+  quote:           'Cotizaciones',
+  work_order:      'Ordenes de Trabajo',
+  work_order_ptar: 'Ordenes de Trabajo PTAR',
+  service_order:   'Ordenes de Servicio',
+  invoice:         'Facturas',
+  work_report:     'Reportes de Trabajo',
 };
 
 /** Devuelve las 5 series, en el orden fijo de DOCUMENT_TYPES (no el que devuelva MySQL). */
