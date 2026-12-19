@@ -98,8 +98,8 @@ export default function AppRoutes() {
 
         {/* --- Rutas del flujo Post (equipo se desarma sin cotizacion previa) ---
              Reusan las mismas pantallas de Ordenes de Trabajo con flowType="post":
-             lista y formulario filtran/guardan por flujo, y el formulario muestra
-             los 3 campos de precio (torno/repuestos/mano de obra) que Pre no tiene.
+             lista y formulario filtran/guardan por flujo, y el formulario muestra una
+             pestaña "Precios" (torno x2/repuestos/mano de obra) que Pre no tiene.
              Cotizaciones y Reportes de Post tambien reusan sus pantallas (la cotizacion
              se crea desde una orden Post con el reporte ya finalizado);
              Facturacion redirige a /facturacion porque es un solo modulo. --- */}

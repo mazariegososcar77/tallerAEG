@@ -341,7 +341,7 @@ export function generarCotizacionPDF(quote, settings, { conDescuento = false } =
 // la misma definicion del lado de la pantalla). Muestra solo lo que esta marcado o
 // lleno. A proposito NO muestra precios (eso es del modulo de Cotizaciones/
 // Facturacion) — ver nota en backend/CLAUDE.md: aqui nunca se lee
-// torno_price/parts_price/labor_price.
+// torno_price/torno_price_2/parts_price/labor_price.
 const TALONARIO_WORK = [
   ['rebobinado', 'Rebobinado'], ['cambio_conexion', 'Cambio conexión'], ['calculo_voltaje', 'Cálculo de voltaje'],
   ['mantenimiento', 'Mantenimiento'], ['extraccion_humedad', 'Extracción de humedad'],

@@ -25,9 +25,10 @@
 //
 // EXCEPCIÓN a propósito, flujo "Post" (prop flowType="post"): aquí el equipo
 // se desarma sin cotización previa, así que la orden es el único lugar donde
-// existe un precio todavía cuando se abre. Por eso, solo para Post, se muestra
-// una sección con 3 campos de precio (torno, repuestos, mano de obra) — la
-// cotización real se arma después, cuando ya se sabe qué se encontró.
+// existe un precio todavía cuando se abre. Por eso, solo para Post, aparece una
+// pestaña "Precios" con los estimados (dos de torno —casi siempre hay que
+// llevarlo a dos tornos distintos—, repuestos y mano de obra) — la cotización
+// real se arma después, cuando ya se sabe qué se encontró.
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { workOrdersApi } from '../../api/workOrdersApi.js';
@@ -70,7 +71,9 @@ const STATUS_OPTIONS = [
 const STATUS_COLORS = { recibido:'#1D9E75', en_proceso:'#CA8A04', listo:'#3b82f6', entregado:'#6366f1', garantia:'#8b5cf6', devolucion:'#ef4444' };
 const LABOR_ARTICLE_TYPE_ID = 4; // catalogo "Mano de Obra" (ver 023_labor_catalog_seed.sql), el mismo que usa ArticleQuickModal en Cotizaciones
 
-// Las pestañas siguen el orden del checklist (y del talonario).
+// Las pestañas siguen el orden del checklist (y del talonario). "Precios" solo
+// aplica al flujo Post (ver comentario del encabezado del archivo), asi que se
+// agrega aparte segun el flujo de la orden cargada/elegida.
 const TABS = [
   { id:'general', label:'Datos Generales' },
   { id:'medicion_ingreso', label:'Med. de ingreso' },
@@ -80,6 +83,7 @@ const TABS = [
   { id:'medicion_entrega', label:'Med. de entrega' },
   { id:'cierre', label:'Cierre' },
 ];
+const PRECIOS_TAB = { id:'precios', label:'Precios' };
 
 const SaveIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -139,7 +143,7 @@ export default function WorkOrderFormPage({ flowType = 'pre' }) {
     supervisor_aeg_receive:'', supervisor_aeg_deliver:'', supervisor_client_deliver:'', supervisor_client_receive:'',
     shipping:'', whatsapp_number:'',
     total:'', quote_id:null, quote_equipment_index:null,
-    flow_type: flowType, torno_price:'', parts_price:'', labor_article_id:null, labor_price:'',
+    flow_type: flowType, torno_price:'', torno_price_2:'', parts_price:'', labor_article_id:null, labor_price:'',
   });
   const [items, setItems] = useState(DEFAULT_ITEMS.map(n => ({ name:n, quantity:1, has_item:false })));
   // La ruta ya manda al flujo correcto (/ordenes vs /post/ordenes), pero en
@@ -275,6 +279,7 @@ export default function WorkOrderFormPage({ flowType = 'pre' }) {
   const statusColor = STATUS_COLORS[form.status] || '#1D9E75';
   const statusLabel = STATUS_OPTIONS.find(s => s.value === form.status)?.label || 'Recibido';
   const gridCols = isMobile ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)';
+  const tabs = form.flow_type === 'post' ? [...TABS, PRECIOS_TAB] : TABS;
 
   // Lo que el sistema necesita y NO esta en el papel: va arriba de la primera pestaña.
   const extras = (
@@ -393,7 +398,7 @@ export default function WorkOrderFormPage({ flowType = 'pre' }) {
 
         {/* Pestañas: son demasiados campos (todo el talonario) para una sola pantalla larga */}
         <div style={{ display:'flex', gap:6, overflowX:'auto', padding: isMobile ? '10px 12px' : '10px 20px', background:C.card, borderBottom:'1px solid '+C.border }}>
-          {TABS.map(t => (
+          {tabs.map(t => (
             <button key={t.id} onClick={() => setActiveTab(t.id)}
               style={{
                 whiteSpace:'nowrap', padding:'8px 14px', borderRadius:8, border:'1px solid '+(activeTab===t.id ? C.orange : C.border),
@@ -446,48 +451,51 @@ export default function WorkOrderFormPage({ flowType = 'pre' }) {
             value={form.measurement_delivery} onChange={v => set('measurement_delivery', v)} />
         )}
 
-        {activeTab === 'cierre' && (
-          <>
-            <ClosingFields form={form} set={set} isMobile={isMobile} />
+        {activeTab === 'cierre' && <ClosingFields form={form} set={set} isMobile={isMobile} />}
 
-            {/* Precios (SOLO flujo Post): aqui todavia no existe cotizacion, asi que la
-                orden es donde se capturan los estimados de torno, repuestos y mano de
-                obra -- para Pre esta seccion no aparece, y NUNCA se imprime en el PDF
-                (ver comentario del encabezado del archivo). */}
-            {form.flow_type === 'post' && (
-              <div style={sec}>
-                <SectionHeader title="Precios Estimados (Flujo Post)" />
-                <div style={secBody}>
-                  <div style={{ display:'grid', gridTemplateColumns: gridCols, gap:10 }}>
-                    <div>
-                      <label style={lbl}>Precio de Torno</label>
-                      <CurrencyInput value={form.torno_price||''} onChange={e => set('torno_price', e.target.value)} style={inp} />
-                    </div>
-                    <div>
-                      <label style={lbl}>Precio Estimado de Repuestos</label>
-                      <CurrencyInput value={form.parts_price||''} onChange={e => set('parts_price', e.target.value)} style={inp} />
-                    </div>
-                    <div>
-                      <label style={lbl}>Mano de Obra (catalogo)</label>
-                      <Combobox
-                        value={form.labor_article_id||''}
-                        onChange={v => {
-                          const art = laborArticles.find(a => String(a.id) === String(v));
-                          setForm(f => ({ ...f, labor_article_id: v, labor_price: art ? art.price : f.labor_price }));
-                        }}
-                        options={laborArticles.map(a => ({ value:a.id, label:a.name + ' (Q' + Number(a.price).toFixed(2) + ')' }))}
-                        placeholder="Seleccionar..."
-                      />
-                    </div>
-                    <div>
-                      <label style={lbl}>Precio de Mano de Obra</label>
-                      <CurrencyInput value={form.labor_price||''} onChange={e => set('labor_price', e.target.value)} style={inp} />
-                    </div>
-                  </div>
+        {/* Precios (SOLO flujo Post, su propia pestaña): aqui todavia no existe
+            cotizacion, asi que la orden es donde se capturan los estimados de
+            torno, repuestos y mano de obra -- para Pre esta pestaña no aparece
+            (ver const tabs arriba), y NUNCA se imprime en el PDF (ver comentario
+            del encabezado del archivo). El equipo casi siempre hay que llevarlo
+            a dos tornos distintos (cada uno cobra por separado), por eso hay dos
+            campos de precio de torno. */}
+        {activeTab === 'precios' && form.flow_type === 'post' && (
+          <div style={sec}>
+            <SectionHeader title="Precios Estimados (Flujo Post)" />
+            <div style={secBody}>
+              <div style={{ display:'grid', gridTemplateColumns: gridCols, gap:10 }}>
+                <div>
+                  <label style={lbl}>Precio de Torno 1</label>
+                  <CurrencyInput value={form.torno_price||''} onChange={e => set('torno_price', e.target.value)} style={inp} />
+                </div>
+                <div>
+                  <label style={lbl}>Precio de Torno 2</label>
+                  <CurrencyInput value={form.torno_price_2||''} onChange={e => set('torno_price_2', e.target.value)} style={inp} />
+                </div>
+                <div>
+                  <label style={lbl}>Precio Estimado de Repuestos</label>
+                  <CurrencyInput value={form.parts_price||''} onChange={e => set('parts_price', e.target.value)} style={inp} />
+                </div>
+                <div>
+                  <label style={lbl}>Mano de Obra (catalogo)</label>
+                  <Combobox
+                    value={form.labor_article_id||''}
+                    onChange={v => {
+                      const art = laborArticles.find(a => String(a.id) === String(v));
+                      setForm(f => ({ ...f, labor_article_id: v, labor_price: art ? art.price : f.labor_price }));
+                    }}
+                    options={laborArticles.map(a => ({ value:a.id, label:a.name + ' (Q' + Number(a.price).toFixed(2) + ')' }))}
+                    placeholder="Seleccionar..."
+                  />
+                </div>
+                <div>
+                  <label style={lbl}>Precio de Mano de Obra</label>
+                  <CurrencyInput value={form.labor_price||''} onChange={e => set('labor_price', e.target.value)} style={inp} />
                 </div>
               </div>
-            )}
-          </>
+            </div>
+          </div>
         )}
 
         <div style={{ paddingBottom:32 }} />

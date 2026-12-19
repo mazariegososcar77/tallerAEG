@@ -23,12 +23,14 @@ export async function getById(id) {
   return order;
 }
 
-// Convierte a "sin dato" los 4 campos nuevos del flujo Post (precio de torno,
+// Convierte a "sin dato" los campos nuevos del flujo Post (los dos precios de
+// torno -- el equipo casi siempre hay que llevarlo a dos tornos distintos --,
 // precio estimado de repuestos, articulo de mano de obra elegido y su precio)
 // cuando llegan vacios -- igual que ya se hace con kw/rpm/hp, para que MySQL no
 // reciba texto vacio en columnas numericas.
 function normalizePostPricing(data) {
   if (data.torno_price === '') data.torno_price = null;
+  if (data.torno_price_2 === '') data.torno_price_2 = null;
   if (data.parts_price === '') data.parts_price = null;
   if (data.labor_article_id === '' || data.labor_article_id === undefined) data.labor_article_id = null;
   if (data.labor_price === '') data.labor_price = null;
