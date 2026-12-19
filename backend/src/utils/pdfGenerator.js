@@ -346,7 +346,11 @@ const TALONARIO_WORK = [
   ['rebobinado', 'Rebobinado'], ['cambio_conexion', 'Cambio conexión'], ['calculo_voltaje', 'Cálculo de voltaje'],
   ['mantenimiento', 'Mantenimiento'], ['extraccion_humedad', 'Extracción de humedad'],
 ];
-const TALONARIO_LODO = [['extraccion_lodo_8m3', 'Extracción de lodo 8 mts³'], ['extraccion_lodo_12m3', 'Extracción de lodo 12 mts³']];
+const TALONARIO_LODO = [
+  ['extraccion_lodo_8m3', 'Extracción de lodo 8 mts³'], ['extraccion_lodo_12m3', 'Extracción de lodo 12 mts³'],
+  ['limpieza_manual', 'Limpieza manual'], ['camion_vactor', 'Camión Vactor'],
+  ['tonel_cloro', 'Tonel de cloro'], ['pastillas_cloro', 'Pastillas de cloro'],
+];
 const EQUIPMENT_LABELS = {
   motor_trifasico: 'Motor trifásico', motor_monofasico: 'Motor monofásico', motor_ventilador: 'Motor ventilador',
   motor_reductor: 'Motor reductor', bomba_sumergible: 'Bomba sumergible', bomba_centrifuga: 'Bomba centrífuga',
@@ -514,10 +518,11 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
 
   // ── EXTRACCIÓN DE LODO (solo OT PTAR; una OT Motores no la usa) ──
   const lodo = marcados(TALONARIO_LODO, workTypes);
-  if (lodo.length || order.sludge_trucks_count) {
+  if (lodo.length || order.sludge_trucks_count || order.oxygen_measurement || order.sludge_measurement) {
     sectionHeader('EXTRACCIÓN DE LODO', NARANJA);
     threeColList(lodo);
-    fila(['No. de camiones:', order.sludge_trucks_count], null, 100);
+    fila(['No. de camiones:', order.sludge_trucks_count], ['Medición de oxígeno:', order.oxygen_measurement], 100, 110);
+    fila(['Medición de lodo:', order.sludge_measurement], null, 100);
     y += 6;
   }
 
