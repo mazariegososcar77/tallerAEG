@@ -168,15 +168,21 @@ export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker,
             </>
           )}
 
-          <div style={sub}>Aireadores</div>
-          <CheckGroup options={AIREADOR_SIZES} values={et.aireador_sizes} onToggle={(v) => toggleEt('aireador_sizes', v)} cols={6} isMobile={isMobile} mobileCols={3} />
-          <div style={{ ...grid(isMobile, 2, 2), marginTop: 10, maxWidth: isMobile ? '100%' : 420 }}>
-            <Field label="Turbina: Kw"><input value={et.turbina_kw} onChange={withUppercase((e) => setEt({ turbina_kw: e.target.value }))} style={inp} /></Field>
-            <Field label="Turbina: Hp"><input value={et.turbina_hp} onChange={withUppercase((e) => setEt({ turbina_hp: e.target.value }))} style={inp} /></Field>
-          </div>
+          {/* Aireadores/Turbina y Tipo de equipo son equipo de motores -- no aplican a una OT
+              PTAR (mantenimiento de pozos, sin equipo propio que clasificar). */}
+          {orderKind !== 'ptar' && (
+            <>
+              <div style={sub}>Aireadores</div>
+              <CheckGroup options={AIREADOR_SIZES} values={et.aireador_sizes} onToggle={(v) => toggleEt('aireador_sizes', v)} cols={6} isMobile={isMobile} mobileCols={3} />
+              <div style={{ ...grid(isMobile, 2, 2), marginTop: 10, maxWidth: isMobile ? '100%' : 420 }}>
+                <Field label="Turbina: Kw"><input value={et.turbina_kw} onChange={withUppercase((e) => setEt({ turbina_kw: e.target.value }))} style={inp} /></Field>
+                <Field label="Turbina: Hp"><input value={et.turbina_hp} onChange={withUppercase((e) => setEt({ turbina_hp: e.target.value }))} style={inp} /></Field>
+              </div>
 
-          <div style={sub}>Tipo de equipo</div>
-          <EquipmentTypeChecks values={et.subtypes} onToggle={(v) => toggleEt('subtypes', v)} isMobile={isMobile} />
+              <div style={sub}>Tipo de equipo</div>
+              <EquipmentTypeChecks values={et.subtypes} onToggle={(v) => toggleEt('subtypes', v)} isMobile={isMobile} />
+            </>
+          )}
 
           {orderKind !== 'motor' && (
             <>
@@ -223,30 +229,33 @@ export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker,
             </>
           )}
 
-          <div style={sub}>Datos del equipo</div>
-          {/* Datos electricos del motor: no aplican a una OT PTAR (bombas/extraccion de lodo, sin motor que reparar). */}
+          {/* "Datos del equipo" es la ficha de un motor/bomba -- no aplica a una OT PTAR
+              (mantenimiento de pozos, sin equipo propio que describir). */}
           {orderKind !== 'ptar' && (
-            <div style={grid(isMobile, 5, 3)}>
-              <Field label="HP"><Txt form={form} set={set} name="hp" type="number" upper={false} step="any" /></Field>
-              <Field label="Kw"><Txt form={form} set={set} name="kw" type="number" upper={false} step="any" /></Field>
-              <Field label="Volt."><Txt form={form} set={set} name="voltage" /></Field>
-              <Field label="Amp."><Txt form={form} set={set} name="amperage" /></Field>
-              <Field label="RPM"><Txt form={form} set={set} name="rpm" type="number" upper={false} /></Field>
-            </div>
+            <>
+              <div style={sub}>Datos del equipo</div>
+              <div style={grid(isMobile, 5, 3)}>
+                <Field label="HP"><Txt form={form} set={set} name="hp" type="number" upper={false} step="any" /></Field>
+                <Field label="Kw"><Txt form={form} set={set} name="kw" type="number" upper={false} step="any" /></Field>
+                <Field label="Volt."><Txt form={form} set={set} name="voltage" /></Field>
+                <Field label="Amp."><Txt form={form} set={set} name="amperage" /></Field>
+                <Field label="RPM"><Txt form={form} set={set} name="rpm" type="number" upper={false} /></Field>
+              </div>
+              <div style={grid(isMobile, 5, 2)}>
+                <Field label="Marca"><Txt form={form} set={set} name="brand" /></Field>
+                <Field label="Modelo"><Txt form={form} set={set} name="model" /></Field>
+                <Field label="Frame"><Txt form={form} set={set} name="frame" /></Field>
+                <Field label="Bomba marca"><Txt form={form} set={set} name="pump_brand" /></Field>
+                <Field label="Serie"><Txt form={form} set={set} name="serial" /></Field>
+              </div>
+              <div style={grid(isMobile, 3, 1)}>
+                <Field label="Impeller"><Txt form={form} set={set} name="pump_impeller" /></Field>
+                <Field label="B.M."><Txt form={form} set={set} name="pump_bm" /></Field>
+                <Field label="Medida de sello"><Txt form={form} set={set} name="pump_seal_size" /></Field>
+              </div>
+              <ChoiceGroup options={PUMP_SEAL_TYPES} value={form.pump_seal_type} onChange={(v) => set('pump_seal_type', v)} isMobile={isMobile} />
+            </>
           )}
-          <div style={grid(isMobile, 5, 2)}>
-            <Field label="Marca"><Txt form={form} set={set} name="brand" /></Field>
-            <Field label="Modelo"><Txt form={form} set={set} name="model" /></Field>
-            <Field label="Frame"><Txt form={form} set={set} name="frame" /></Field>
-            <Field label="Bomba marca"><Txt form={form} set={set} name="pump_brand" /></Field>
-            <Field label="Serie"><Txt form={form} set={set} name="serial" /></Field>
-          </div>
-          <div style={grid(isMobile, 3, 1)}>
-            <Field label="Impeller"><Txt form={form} set={set} name="pump_impeller" /></Field>
-            <Field label="B.M."><Txt form={form} set={set} name="pump_bm" /></Field>
-            <Field label="Medida de sello"><Txt form={form} set={set} name="pump_seal_size" /></Field>
-          </div>
-          <ChoiceGroup options={PUMP_SEAL_TYPES} value={form.pump_seal_type} onChange={(v) => set('pump_seal_type', v)} isMobile={isMobile} />
 
           <div style={{ marginTop: 14 }}>
             <Field label="Falla o problema">
