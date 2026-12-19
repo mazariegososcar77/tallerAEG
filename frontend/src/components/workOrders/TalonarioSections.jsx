@@ -214,15 +214,18 @@ export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker,
           )}
 
           <div style={sub}>Datos del equipo</div>
-          <div style={grid(isMobile, 6, 3)}>
-            <Field label="HP"><Txt form={form} set={set} name="hp" type="number" upper={false} step="any" /></Field>
-            <Field label="Kw"><Txt form={form} set={set} name="kw" type="number" upper={false} step="any" /></Field>
-            <Field label="Volt."><Txt form={form} set={set} name="voltage" /></Field>
-            <Field label="Amp."><Txt form={form} set={set} name="amperage" /></Field>
+          {/* Datos electricos del motor: no aplican a una OT PTAR (bombas/extraccion de lodo, sin motor que reparar). */}
+          {orderKind !== 'ptar' && (
+            <div style={grid(isMobile, 5, 3)}>
+              <Field label="HP"><Txt form={form} set={set} name="hp" type="number" upper={false} step="any" /></Field>
+              <Field label="Kw"><Txt form={form} set={set} name="kw" type="number" upper={false} step="any" /></Field>
+              <Field label="Volt."><Txt form={form} set={set} name="voltage" /></Field>
+              <Field label="Amp."><Txt form={form} set={set} name="amperage" /></Field>
+              <Field label="RPM"><Txt form={form} set={set} name="rpm" type="number" upper={false} /></Field>
+            </div>
+          )}
+          <div style={grid(isMobile, 5, 2)}>
             <Field label="Marca"><Txt form={form} set={set} name="brand" /></Field>
-            <Field label="RPM"><Txt form={form} set={set} name="rpm" type="number" upper={false} /></Field>
-          </div>
-          <div style={grid(isMobile, 4, 2)}>
             <Field label="Modelo"><Txt form={form} set={set} name="model" /></Field>
             <Field label="Frame"><Txt form={form} set={set} name="frame" /></Field>
             <Field label="Bomba marca"><Txt form={form} set={set} name="pump_brand" /></Field>
