@@ -346,10 +346,13 @@ const TALONARIO_WORK = [
   ['rebobinado', 'Rebobinado'], ['cambio_conexion', 'Cambio conexión'], ['calculo_voltaje', 'Cálculo de voltaje'],
   ['mantenimiento', 'Mantenimiento'], ['extraccion_humedad', 'Extracción de humedad'],
 ];
-const TALONARIO_LODO = [
+// Extraccion de lodo lleva CANTIDAD por renglon (no casilla de si/no), guardada en
+// work_orders.lodo_items como [{key, quantity}] -- ver 065_work_orders_lodo_items.sql.
+const LODO_ROWS = [
   ['extraccion_lodo_8m3', 'Extracción de lodo 8 mts³'], ['extraccion_lodo_12m3', 'Extracción de lodo 12 mts³'],
   ['limpieza_manual', 'Limpieza manual'], ['camion_vactor', 'Camión Vactor'],
   ['tonel_cloro', 'Tonel de cloro'], ['pastillas_cloro', 'Pastillas de cloro'],
+  ['caneca_bacterias', 'Canecas de bacterias'],
 ];
 const EQUIPMENT_LABELS = {
   motor_trifasico: 'Motor trifásico', motor_monofasico: 'Motor monofásico', motor_ventilador: 'Motor ventilador',
@@ -517,10 +520,23 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
   y += 6;
 
   // ── EXTRACCIÓN DE LODO (solo OT PTAR; una OT Motores no la usa) ──
-  const lodo = marcados(TALONARIO_LODO, workTypes);
-  if (lodo.length || order.sludge_trucks_count || order.oxygen_measurement || order.sludge_measurement) {
+  const lodoItemsAll = Array.isArray(order.lodo_items) ? order.lodo_items : [];
+  const lodoConCantidad = LODO_ROWS.filter(([key]) => String(lodoItemsAll.find((i) => i.key === key)?.quantity || '').trim() !== '');
+  if (lodoConCantidad.length || order.sludge_trucks_count || order.oxygen_measurement || order.sludge_measurement) {
     sectionHeader('EXTRACCIÓN DE LODO', NARANJA);
-    threeColList(lodo);
+    doc.fontSize(8);
+    const lcCols = Math.floor(CW / 2);
+    lodoConCantidad.forEach(([key, label], idx) => {
+      const row = lodoItemsAll.find((i) => i.key === key) || {};
+      const col = idx % 2;
+      const px = L + col * lcCols;
+      if (col === 0) ensureSpace(13);
+      doc.fillColor(NEGRO).font('Helvetica-Bold').text(label + ':', px, y, { width: lcCols - 60 });
+      doc.font('Helvetica').text(row.quantity || '-', px + lcCols - 55, y, { width: 50 });
+      if (col === 1 || idx === lodoConCantidad.length - 1) y += 13;
+    });
+    doc.fontSize(9);
+    if (lodoConCantidad.length) y += 3;
     fila(['No. de camiones:', order.sludge_trucks_count], ['Medición de oxígeno:', order.oxygen_measurement], 100, 110);
     fila(['Medición de lodo:', order.sludge_measurement], null, 100);
     y += 6;
