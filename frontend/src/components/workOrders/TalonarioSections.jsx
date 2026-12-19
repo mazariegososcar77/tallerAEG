@@ -158,8 +158,14 @@ export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker,
             <Field label="Próximo servicio"><input type="date" value={form.next_service_at || ''} onChange={(e) => set('next_service_at', e.target.value)} style={inp} onClick={(e) => e.target.showPicker && e.target.showPicker()} /></Field>
           </div>
 
-          <div style={sub}>Trabajo a realizar</div>
-          <CheckGroup options={WORK_CHECKS} values={workTypes} onToggle={toggleWork} cols={5} isMobile={isMobile} />
+          {/* Rebobinado/cambio de conexion/calculo de voltaje/extraccion de humedad son tareas
+              de reparacion de motor electrico: no aplican a una OT PTAR (bombas/lodo). */}
+          {orderKind !== 'ptar' && (
+            <>
+              <div style={sub}>Trabajo a realizar</div>
+              <CheckGroup options={WORK_CHECKS} values={workTypes} onToggle={toggleWork} cols={5} isMobile={isMobile} />
+            </>
+          )}
 
           <div style={sub}>Aireadores</div>
           <CheckGroup options={AIREADOR_SIZES} values={et.aireador_sizes} onToggle={(v) => toggleEt('aireador_sizes', v)} cols={6} isMobile={isMobile} mobileCols={3} />
