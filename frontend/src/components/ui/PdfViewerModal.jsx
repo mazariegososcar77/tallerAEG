@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, Download, ExternalLink, AlertTriangle } from 'lucide-react';
+import { X, Download, ExternalLink, AlertTriangle, FileText } from 'lucide-react';
 import { fetchPdfBlob, saveBlob } from '../../lib/pdf.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import Spinner from './Spinner.jsx';
@@ -76,6 +76,19 @@ export default function PdfViewerModal({ open, onClose, url, fileName = 'documen
 
   if (!open) return null;
 
+  // Android (y cualquier movil que no sea iOS) no trae un visor de PDF que se pueda
+  // embeber en un <iframe> -- a diferencia de escritorio e iOS, ahi el iframe no
+  // dibuja nada: muestra su propia tarjeta generica con el nombre del blob y un
+  // boton "Abrir" que no hace nada. Asi que en vez de intentar el iframe y que se
+  // vea roto, directamente se muestra el mensaje con el boton de abrir/descargar.
+  const puedeEmbeberPdf = !isMobile || esIOS();
+
+  const abrirEnDispositivo = () => {
+    if (!blobUrl) return;
+    if (esIOS()) window.open(blobUrl, '_blank');
+    else saveBlob(blob, fileName);
+  };
+
   const iconBtn =
     'rounded-md p-1.5 text-muted transition-colors hover:bg-hover hover:text-content disabled:opacity-40';
 
@@ -99,21 +112,12 @@ export default function PdfViewerModal({ open, onClose, url, fileName = 'documen
             >
               <Download size={18} />
             </button>
-            {/* Escape para celulares cuyo navegador no puede dibujar PDF dentro de la
-                app: en iOS, Safari si abre el blob en una pestaña nueva y lo
-                previsualiza bien. En Android, Chrome no reconoce ese mismo blob en una
-                pestaña nueva (sale una pantalla generica de "Abrir" que no hace nada) --
-                ahi en vez de eso se descarga el archivo con su nombre real, para que
-                Android lo reconozca como PDF y se pueda abrir desde la notificacion de
-                descarga. */}
-            {isMobile && (
+            {/* En Android ya se muestra el boton grande de "Abrir PDF" en el cuerpo (ver
+                abajo); este de aca queda solo para iOS, como atajo en el encabezado. */}
+            {isMobile && puedeEmbeberPdf && (
               <button
                 type="button"
-                onClick={() => {
-                  if (!blobUrl) return;
-                  if (esIOS()) window.open(blobUrl, '_blank');
-                  else saveBlob(blob, fileName);
-                }}
+                onClick={abrirEnDispositivo}
                 disabled={!blobUrl}
                 className={iconBtn}
                 title="Abrir con el visor del dispositivo"
@@ -140,6 +144,19 @@ export default function PdfViewerModal({ open, onClose, url, fileName = 'documen
             <div className="flex flex-col items-center gap-2 text-muted">
               <Spinner size={28} />
               <p className="text-xs">Generando PDF...</p>
+            </div>
+          ) : !puedeEmbeberPdf ? (
+            <div className="flex flex-col items-center gap-3 p-6 text-center">
+              <FileText size={36} className="text-muted" />
+              <p className="text-sm font-medium text-content">Este navegador no puede mostrar el PDF aquí.</p>
+              <p className="text-xs text-muted">Abrelo para verlo.</p>
+              <button
+                type="button"
+                onClick={abrirEnDispositivo}
+                className="flex items-center gap-2 rounded-md bg-orange-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600"
+              >
+                <Download size={16} /> Abrir PDF
+              </button>
             </div>
           ) : (
             <iframe
