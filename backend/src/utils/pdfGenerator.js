@@ -477,18 +477,21 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
 
   const statusLabel = ESTADOS_ORDEN_TRABAJO[order.status] || order.status || '-';
   const fechaProximo = order.next_service_at ? new Date(order.next_service_at).toLocaleDateString('es-GT') : null;
+  const isPtar = order.order_kind === 'ptar';
 
   // ── DATOS GENERALES (encabezado del talonario) ───────────
   sectionHeader('INFORMACION GENERAL');
   field('Cliente:', order.client_name, L, 60);
   field('Estado:', statusLabel, col2, 50);
   finFila();
-  fila(['Código:', order.code, ], ['Proyecto:', order.project], 60, 60);
+  // "Codigo" y "Maquina del cliente" no aplican a una OT PTAR (son pozos, no equipo con
+  // ficha propia en el sistema -- ver GeneralTab en TalonarioSections.jsx).
+  if (isPtar) fila(['Proyecto:', order.project], null, 60);
+  else fila(['Código:', order.code], ['Proyecto:', order.project], 60, 60);
   fila(['Autorizado por:', order.authorized_by], ['Próximo servicio:', fechaProximo], 90, 100);
   y += 6;
 
   // ── TRABAJO A REALIZAR (+ aireadores, turbina y tipo de equipo) ──
-  const isPtar = order.order_kind === 'ptar';
   sectionHeader('TRABAJO A REALIZAR', NARANJA);
   const workTypes = Array.isArray(order.work_types) ? order.work_types : [];
   // Rebobinado/cambio de conexion/calculo de voltaje/extraccion de humedad son tareas de
@@ -507,9 +510,10 @@ function armarTalonarioPDF(order, settings, { titulo, pie, firmas = false, local
 
   // ── EXTRACCIÓN DE LODO (solo OT PTAR; una OT Motores no la usa) ──
   const lodo = marcados(TALONARIO_LODO, workTypes);
-  if (lodo.length) {
+  if (lodo.length || order.sludge_trucks_count) {
     sectionHeader('EXTRACCIÓN DE LODO', NARANJA);
     threeColList(lodo);
+    fila(['No. de camiones:', order.sludge_trucks_count], null, 100);
     y += 6;
   }
 

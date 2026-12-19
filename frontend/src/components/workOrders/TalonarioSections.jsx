@@ -144,10 +144,11 @@ export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker,
       <div style={sec}>
         <SectionHeader title="Orden de trabajo" />
         <div style={secBody}>
-          <div style={grid(isMobile, 3, 1)}>
+          {/* OT PTAR: sin "Codigo" (es mantenimiento de pozos, no un equipo con ficha propia). */}
+          <div style={grid(isMobile, orderKind === 'ptar' ? 2 : 3, 1)}>
             <Field label="Fecha de recibido *"><input type="date" value={form.received_at || ''} onChange={(e) => set('received_at', e.target.value)} style={inp} onClick={(e) => e.target.showPicker && e.target.showPicker()} /></Field>
             <Field label="Fecha de entrega"><input type="date" value={form.delivery_at || ''} onChange={(e) => set('delivery_at', e.target.value)} style={inp} onClick={(e) => e.target.showPicker && e.target.showPicker()} /></Field>
-            <Field label="Código"><Txt form={form} set={set} name="code" /></Field>
+            {orderKind !== 'ptar' && <Field label="Código"><Txt form={form} set={set} name="code" /></Field>}
           </div>
           <div style={grid(isMobile, 3, 1)}>
             <Field label="Cliente *">{clientPicker}</Field>
@@ -182,6 +183,9 @@ export function GeneralTab({ form, set, setForm, isMobile, extras, clientPicker,
               <div style={sub}>Extracción de lodo</div>
               <div style={{ maxWidth: isMobile ? '100%' : 420 }}>
                 <CheckGroup options={LODO_CHECKS} values={workTypes} onToggle={toggleWork} cols={2} isMobile={isMobile} mobileCols={2} />
+              </div>
+              <div style={{ marginTop: 10, maxWidth: isMobile ? '100%' : 200 }}>
+                <Field label="No. de camiones"><Txt form={form} set={set} name="sludge_trucks_count" upper={false} /></Field>
               </div>
             </>
           )}

@@ -154,7 +154,7 @@ export default function WorkOrderFormPage({ flowType = 'pre', orderKind = 'motor
     supervisor_aeg_receive:'', supervisor_aeg_deliver:'', supervisor_client_deliver:'', supervisor_client_receive:'',
     shipping:'', whatsapp_number:'',
     total:'', quote_id:null, quote_equipment_index:null,
-    flow_type: flowType, order_kind: orderKind, torno_price:'', torno_price_2:'', parts_price:'', labor_article_id:null, labor_price:'',
+    flow_type: flowType, order_kind: orderKind, sludge_trucks_count:'', torno_price:'', torno_price_2:'', parts_price:'', labor_article_id:null, labor_price:'',
   });
   const [items, setItems] = useState(DEFAULT_ITEMS.map(n => ({ name:n, quantity:1, has_item:false })));
   // La ruta ya manda al flujo/tipo correcto (/ordenes vs /post/ordenes vs
@@ -322,21 +322,25 @@ export default function WorkOrderFormPage({ flowType = 'pre', orderKind = 'motor
             />
           </div>
         </div>
-        <div style={{ marginTop:10 }}>
-          <label style={lbl}>Máquina del cliente (opcional)</label>
-          <MachinePicker
-            clientId={form.client_id}
-            clients={clients}
-            value={form.machine_id}
-            onChange={v => set('machine_id', v)}
-            onMachineLoaded={m => setForm(f => ({ ...f, machine_id: m.id,
-              project_id: m.project_id || f.project_id,
-              equipment_name: m.name || f.equipment_name, brand: m.brand || f.brand,
-              model: m.model || f.model,
-              serial: m.serial || f.serial, kw: m.kw || f.kw, voltage: m.voltage || f.voltage,
-              amperage: m.amperage || f.amperage, rpm: m.rpm || f.rpm, hp: m.hp || f.hp }))}
-          />
-        </div>
+        {/* OT PTAR: no hay "maquina" del cliente (es mantenimiento de pozos, no un
+            equipo con ficha propia en el sistema). */}
+        {form.order_kind !== 'ptar' && (
+          <div style={{ marginTop:10 }}>
+            <label style={lbl}>Máquina del cliente (opcional)</label>
+            <MachinePicker
+              clientId={form.client_id}
+              clients={clients}
+              value={form.machine_id}
+              onChange={v => set('machine_id', v)}
+              onMachineLoaded={m => setForm(f => ({ ...f, machine_id: m.id,
+                project_id: m.project_id || f.project_id,
+                equipment_name: m.name || f.equipment_name, brand: m.brand || f.brand,
+                model: m.model || f.model,
+                serial: m.serial || f.serial, kw: m.kw || f.kw, voltage: m.voltage || f.voltage,
+                amperage: m.amperage || f.amperage, rpm: m.rpm || f.rpm, hp: m.hp || f.hp }))}
+            />
+          </div>
+        )}
         {sourceQuote && (
           <div style={{ background:C.orange+'14', border:'1px solid '+C.orange+'44', borderRadius:8, padding:'10px 14px', marginTop:10, display:'flex', alignItems:'center', gap:10, flexWrap:'wrap' }}>
             <span style={{ fontSize:12, color:C.text }}>
